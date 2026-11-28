@@ -255,6 +255,7 @@ thead th { border-bottom: 2px solid var(--ink); }
 .halves dd.risen { color: var(--plum); }
 .halves dd.risen span::before { border-top-style: dashed; border-color: var(--plum); }
 .scroll-hint { margin-top: 20px; }
+@media (max-width: 719px) { .uprate tr.total { display: none; } }
 @media (min-width: 720px) { .scroll-hint { display: none; } }
 
 .th-grid { display: grid; gap: 16px 48px; align-items: start; }

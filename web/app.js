@@ -351,7 +351,7 @@ function frame(box, { yMin, yMax, xMax, yFmt = gbp0.format, label, endLabels = f
   box.replaceChildren();
   const W = Math.max(300, box.clientWidth || 600);
   const H = Math.round(Math.min(380, Math.max(240, W * 0.52)));
-  const M = { l: W < 480 ? 46 : 64, r: W < 480 ? 12 : (endLabels ? 132 : 24), t: 18, b: 40 };
+  const M = { l: W < 480 ? 46 : 64, r: endLabels ? (W < 480 ? 64 : 132) : (W < 480 ? 12 : 24), t: 18, b: 40 };
   const x = (v) => M.l + (v / xMax) * (W - M.l - M.r);
   const y = (v) => H - M.b - ((v - yMin) / (yMax - yMin)) * (H - M.t - M.b);
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img", "aria-label": label }, box);
@@ -449,15 +449,15 @@ function drawFreeze(sw, you) {
   svg("path", { class: "total", d: pathOf(P(tot), x, y) }, root);
   // Direct labels where each line ends.
   const end = sw.pays.length - 1;
-  const lab = [[tot[end], "total", "lbl-strong"], [tax[end], "income tax", "lbl"], [nic[end], "National Insurance", "lbl"]]
+  const narrow = f.W < 480;
+  const lab = [[tot[end], "total", "lbl-strong"], [tax[end], narrow ? "tax" : "income tax", "lbl"], [nic[end], narrow ? "NI" : "National Insurance", "lbl"]]
     .sort((a, b) => b[0] - a[0]);
   let lastY = -Infinity;
   for (const [v, t, cls] of lab) {
     let ly = y(v) - 6;
     if (ly - lastY < 15) ly = lastY + 15;
     lastY = ly;
-    const wide = f.M.r > 100;
-    svg("text", { class: cls, x: wide ? f.W - f.M.r + 8 : f.W - f.M.r, y: wide ? ly + 10 : ly, "text-anchor": wide ? "start" : "end" }, root).textContent = t;
+    svg("text", { class: cls, x: f.W - f.M.r + 8, y: ly + 10, "text-anchor": "start" }, root).textContent = t;
   }
   if (you != null && you <= sw.xMax) {
     const i = Math.round((you / sw.xMax) * (sw.pays.length - 1));
@@ -656,8 +656,17 @@ function drawCliffs(sw, you) {
   const { root, x, y, M, H } = f;
   const lim = Math.min(xMax, yMax);
   svg("line", { class: "ref", x1: x(0), y1: y(0), x2: x(lim), y2: y(lim) }, root);
-  const at = you != null && Math.abs(you - lim * 0.45) < lim * 0.2 ? 0.85 : 0.45;
-  svg("text", { class: "lbl", x: x(lim * at) - 8, y: y(lim * at), "text-anchor": "end" }, root).textContent = "if you kept it all";
+  // The reference line's label, at the first spot along it that is clear of the "you" marker.
+  const ref = svg("text", { class: "lbl", "text-anchor": "end" }, root);
+  ref.textContent = "if you kept it all";
+  const len = ref.getComputedTextLength();
+  const youX = you != null && you <= xMax ? x(you) : -1e9;
+  const at = [0.45, 0.7, 0.9, 1, 0.25].find((fr) => { const r = x(lim * fr) - 8; return r - len > M.l + 4 && (youX < r - len - 44 || youX > r + 8); });
+  if (at == null) ref.remove();
+  else {
+    ref.setAttribute("x", x(lim * at) - 8);
+    ref.setAttribute("y", at === 1 ? y(lim) + 16 : y(lim * at));
+  }
   for (const b of sw.bands) {
     if (b.from > xMax) continue;
     const x0 = x(b.from), x1 = x(Math.min(b.to, xMax));
