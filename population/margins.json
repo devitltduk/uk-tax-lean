@@ -596,6 +596,10 @@
    "personal_allowance_100": {
     "2026_27": 810000000.0,
     "2027_28": 1050000000.0
+   },
+   "personal_allowance_10pc": {
+    "2026_27": 10000000000.0,
+    "2027_28": 11650000000.0
    }
   },
   "receipts_2025_26": {
@@ -727,6 +731,7 @@
    "households": 29003000.0,
    "living_alone_65_plus": 4254000.0,
    "lone_parent_families": 3186000.0,
+   "non_dependent_children_only": 4140000.0,
    "one_person_households": 8570000.0
   },
   "population_mid_2025": {
@@ -980,19 +985,19 @@
    "licence": "Open Government Licence v3.0",
    "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
    "publisher": "Office for National Statistics",
-   "retrieved": "2026-11-27",
+   "retrieved": "2026-11-28",
    "sha256": null,
    "title": "Average rent was highest in London (\u00a32,350) and lowest in the North East (\u00a3793) in October 2026.",
-   "url": "https://www.ons.gov.uk/economy/inflationandpriceindices/bulletins/privaterentandhousepricesuk/latest"
+   "url": "https://www.ons.gov.uk/economy/inflationandpriceindices/bulletins/privaterentandhousepricesuk/november2026"
   },
   "private_rent_uk_monthly_oct_2026": {
    "licence": "Open Government Licence v3.0",
    "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
    "publisher": "Office for National Statistics",
-   "retrieved": "2026-11-27",
+   "retrieved": "2026-11-28",
    "sha256": null,
    "title": "The average monthly private rent in the UK was \u00a31,411 in October 2026.",
-   "url": "https://www.ons.gov.uk/economy/inflationandpriceindices/bulletins/privaterentandhousepricesuk/latest"
+   "url": "https://www.ons.gov.uk/economy/inflationandpriceindices/bulletins/privaterentandhousepricesuk/november2026"
   },
   "social_rent_weekly_england_2025_26": {
    "licence": "Open Government Licence v3.0",

@@ -18,11 +18,13 @@ Steps:
 1. `generate`: draw benefit units from rules set by the published figures in
    `margins.json` (family types, ages, country, incomes by HMRC income band
    and source, tenure, rent, caring, disability). Seeded; the same seed gives
-   the same units on any machine (only `random.Random.random` is used).
+   the same units on any machine (only `random.Random.random` is used). The
+   assumptions no table fixes are in `Assumptions`, so each can be varied.
 2. `run_engine`: one `uktax` call per adult, in two passes (partners first, so
    a Universal Credit claim can count the partner's net earnings).
 3. `calibrate`: minimum-entropy weights, close to the design weights, that
-   reproduce the published totals (`targets`): people by country and age,
+   reproduce the published totals (`targets`): people aged 16 and over by
+   country (adults and their dependent children aged 16 to 19 alike), by age,
    family types, children by age, taxpayers by income band and country,
    Universal Credit households, Child Benefit families, Carer's Allowance.
    Money totals (tax, NICs, benefit spending) are not targets: they are the
@@ -35,7 +37,9 @@ import json
 import math
 import pathlib
 import random
+import os
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -53,7 +57,6 @@ CHILDCARE_LIMIT = 100_000  # £ adjusted net income (Params.childcareIncomeLimit
 CHILDCARE_MIN_EARNINGS = 4 * 2_643.68  # £ (Params.childcareMinimumEarnings)
 HICBC_START, HICBC_END = 60_000, 80_000
 CA_EARNINGS_LIMIT_WEEKLY = 204.00  # £ (Params.caEarningsLimit)
-UC_TAKEUP = 0.87  # share of entitled benefit units that claim (assumption)
 PENSION_AGE = 66
 
 COUNTRIES = ("england", "wales", "scotland", "northern_ireland")
@@ -61,6 +64,43 @@ COUNTRIES = ("england", "wales", "scotland", "northern_ireland")
 
 def load_margins(path=MARGINS) -> dict:
     return json.loads(pathlib.Path(path).read_text())
+
+
+@dataclass(frozen=True)
+class Assumptions:
+    """What no open table fixes, with the central values. Each is varied in
+    the sensitivity table of docs/population.md. Every draw is made whatever
+    the values, so two runs with the same seed differ only by the assumption.
+
+    - `couple_rho`: correlation of the two partners' income-range draws (a
+      Gaussian copula on the draw). 0: drawn independently.
+    - `cb_opt_out_band`, `cb_opt_out_above`: chance that a family registered
+      for Child Benefit opts out when its higher earner's gross income is in
+      the HICBC band, or above it.
+    - `uc_takeup`: share of entitled benefit units that claim Universal Credit.
+    - `with_parents`: whether some single adults live in their parents' home
+      (ONS's grown-up children living with parents); False is the rule before
+      the November 2026 review, where every single adult has a home of their
+      own.
+    - `private_scale`: scales the chance of private renting for working-age
+      units that have a home of their own (the rest go to owner-occupation).
+    - `pension_bunching`: chance that an employee parent of a child under 12,
+      with adjusted net income up to `bunching_reach` over £100,000, pays
+      enough extra into a pension by net pay (or salary sacrifice) to come
+      down to £100,000 exactly. 0 in the central case.
+    """
+
+    couple_rho: float = 0.0
+    cb_opt_out_band: float = 0.30
+    cb_opt_out_above: float = 0.85
+    uc_takeup: float = 0.87
+    with_parents: bool = True
+    private_scale: float = 1.0
+    pension_bunching: float = 0.0
+    bunching_reach: float = 10_000.0
+
+
+CENTRAL = Assumptions()
 
 
 # ---------------------------------------------------------------- generation
@@ -103,7 +143,7 @@ class Unit:
     lha_monthly: float = 0.0
     cb_registered: bool = False
     cb_opt_out: bool = False
-    uc_u: float = 1.0  # take-up draw: claims if below UC_TAKEUP
+    uc_u: float = 1.0  # take-up draw: claims if below Assumptions.uc_takeup
     design_weight: float = 1.0
     out: dict = field(default_factory=dict)
 
@@ -129,18 +169,26 @@ class Rng:
     def u(self) -> float:
         return self.r.random()
 
-    def choice(self, items, probs):
-        x = self.u() * sum(probs)
+    def choice(self, items, probs, u: float | None = None):
+        x = (self.u() if u is None else u) * sum(probs)
         for item, p in zip(items, probs):
             x -= p
             if x < 0:
                 return item
         return items[-1]
 
+    def normal(self) -> float:
+        """A standard normal draw (Box-Muller)."""
+        return math.sqrt(-2 * math.log(1 - self.u())) * math.cos(2 * math.pi * self.u())
+
     def lognormal(self, sigma: float) -> float:
-        """exp(sigma Z - sigma^2/2), mean 1, Z standard normal (Box-Muller)."""
-        z = math.sqrt(-2 * math.log(1 - self.u())) * math.cos(2 * math.pi * self.u())
-        return math.exp(sigma * z - sigma * sigma / 2)
+        """exp(sigma Z - sigma^2/2), mean 1, Z standard normal."""
+        return math.exp(sigma * self.normal() - sigma * sigma / 2)
+
+
+def _phi(z: float) -> float:
+    """Standard normal CDF."""
+    return 0.5 * math.erfc(-z / math.sqrt(2))
 
 
 def _power_inverse(lo: float, hi: float, s: float, u: float) -> float:
@@ -261,31 +309,42 @@ WORKER_INVESTMENT_SHARE = 0.65  # assumption: share of property, interest and di
 BELOW_PA_SHARE = 0.16  # workers with income under the personal allowance
 
 
-def _band_probs(design: Design, key: str) -> tuple[list[float], list[float]]:
+# Parents are drawn into the £50,000 to £150,000 ranges this many times as
+# often (and weighted down to match), so the childcare and HICBC cliffs rest on
+# more sampled families. It changes the precision, not the expected figures.
+PARENT_OVERSAMPLE = 4.0
+
+
+def _band_probs(design: Design, key: str, oversample: float = 1.0) -> tuple[list[float], list[float]]:
     """Target p and proposal q over [below-PA] + HMRC bands."""
     counts = [b[key] for b in design.bands]
     total = sum(counts)
     p = [BELOW_PA_SHARE] + [(1 - BELOW_PA_SHARE) * c / total for c in counts]
     q = [max(x, TOP_BAND_FLOOR) if i >= 7 else x for i, x in enumerate(p)]
+    q = [x * oversample if design.bands[i - 1]["lo"] in (50_000, 100_000) and i > 0 else x
+         for i, x in enumerate(q)]
     s = sum(q)
     return p, [x / s for x in q]
 
 
-def _draw_income(rng: Rng, design: Design, p, q, below_lo: float):
-    i = rng.choice(list(range(len(q))), q)
+def _draw_income(rng: Rng, design: Design, p, q, below_lo: float, u: float | None = None):
+    i = rng.choice(list(range(len(q))), q, u)
     factor = p[i] / q[i]
     if i == 0:
         return below_lo + rng.u() * (12_570 - below_lo), factor
     return design.bands[i - 1]["sample"](rng.u()), factor
 
 
-def _working_adult(rng: Rng, design: Design, age: int, p_work: float, pq) -> tuple[Adult, float]:
+def _working_adult(rng: Rng, design: Design, age: int, p_work: float, pq,
+                   band_u: float) -> tuple[Adult, float]:
+    """`band_u` places the income-range draw (uniform on [0, 1)); it is drawn
+    by the caller so that a couple's two can be correlated."""
     a = Adult(age=age)
     if rng.u() >= p_work:
         a.lcwra = rng.u() < 0.30
         return a, 1.0
     a.lcwra = rng.u() < 0.02
-    x, factor = _draw_income(rng, design, *pq, below_lo=500)
+    x, factor = _draw_income(rng, design, *pq, below_lo=500, u=band_u)
     row = _source_row(design, x)
     rest = x
     if x >= 12_570:
@@ -369,8 +428,18 @@ P_WORK = {"single": 0.72, "couple": 0.85, "lone_parent": 0.68, "couple_children"
 P_WORK_PARTNER = {"couple": 0.78, "couple_children": 0.74}
 
 
-def generate(n: int, seed: int, margins: dict | None = None) -> list[Unit]:
+def _p_with_parents(age: int) -> float:
+    """Chance that a single adult of working age lives in their parents'
+    home, before weighting. An assumption shaped like ONS's young adults
+    living with parents (most under 25, few over 35); the weights fit the
+    total to the ONS count."""
+    return 0.70 if age < 25 else 0.40 if age < 30 else 0.20 if age < 35 else 0.06 if age < 50 else 0.03
+
+
+def generate(n: int, seed: int, margins: dict | None = None,
+             assumptions: Assumptions = CENTRAL) -> list[Unit]:
     m = margins or load_margins()
+    A = assumptions
     design = make_design(m)
     rng = Rng(seed)
     by_age = m["ons"]["population_mid_2025"]["uk"]["by_age"]
@@ -378,6 +447,7 @@ def generate(n: int, seed: int, margins: dict | None = None) -> list[Unit]:
     kind_counts = [design.kinds[k] for k in kinds]
     total_units = sum(kind_counts)
     work_pq = _band_probs(design, "taxpayers")
+    parent_pq = _band_probs(design, "taxpayers", PARENT_OVERSAMPLE)
     pens_pq = list(_band_probs(design, "pens"))
     # About a quarter of people over pension age pay no income tax (HMRC 2.1).
     tp_old = m["hmrc"]["taxpayers_by_rate_2026_27"]["state_pension_age"]
@@ -411,12 +481,17 @@ def generate(n: int, seed: int, margins: dict | None = None) -> list[Unit]:
             lo, hi = (16, 65) if base == "single" else (18, 60) if n_children else (20, 65)
             head_age = _age(rng, lo, hi, by_age)
             p = P_WORK[base] * (0.75 if head_age < 25 else 0.7 if head_age >= 60 else 1.0)
-            a, f = _working_adult(rng, design, head_age, p, work_pq)
+            pq = parent_pq if n_children else work_pq
+            # The partners' income-range draws, correlated by `couple_rho`.
+            z_head, z_other = rng.normal(), rng.normal()
+            rho = A.couple_rho
+            z_partner = rho * z_head + math.sqrt(1 - rho * rho) * z_other
+            a, f = _working_adult(rng, design, head_age, p, pq, _phi(z_head))
             adults.append(a)
             factor *= f
             if base in P_WORK_PARTNER:
                 partner_age = min(65, max(18, head_age + round(6 * (rng.u() - 0.5))))
-                a, f = _working_adult(rng, design, partner_age, P_WORK_PARTNER[base], work_pq)
+                a, f = _working_adult(rng, design, partner_age, P_WORK_PARTNER[base], pq, _phi(z_partner))
                 adults.append(a)
                 factor *= f
         children = []
@@ -428,6 +503,12 @@ def generate(n: int, seed: int, margins: dict | None = None) -> list[Unit]:
         london = country == "england" and rng.u() < design.london_share_england
         income = sum(a.gross for a in adults)
         young = adults[0].age < 30
+        # Grown-up children living in their parents' home: single adults of
+        # working age, most of them young. The chance by age is an assumption;
+        # the weights then fit the ONS count (`targets`).
+        u_parents = rng.u()
+        at_home = (A.with_parents and base == "single"
+                   and u_parents < _p_with_parents(adults[0].age))
         if base.endswith("pensioner"):
             tenure_p = (0.75, 0.17, 0.08)
         elif income < 20_000:
@@ -436,7 +517,12 @@ def generate(n: int, seed: int, margins: dict | None = None) -> list[Unit]:
             tenure_p = (0.55, 0.15, 0.30) if not young else (0.30, 0.12, 0.58)
         else:
             tenure_p = (0.78, 0.04, 0.18) if not young else (0.50, 0.03, 0.47)
+        if not base.endswith("pensioner"):
+            own, soc, priv = tenure_p
+            tenure_p = (own + priv * (1 - A.private_scale), soc, priv * A.private_scale)
         tenure = rng.choice(["owned", "social", "private"], tenure_p)
+        if at_home:
+            tenure = "with_parents"
         u = Unit(kind=kind, adults=adults, children=sorted(children, reverse=True),
                  country=country, london=london, tenure=tenure)
         size = 1 + 0.12 * len(children) + (0.1 if len(adults) == 2 else 0)
@@ -451,10 +537,20 @@ def generate(n: int, seed: int, margins: dict | None = None) -> list[Unit]:
                 if a.age < PENSION_AGE and a.profit == 0 and a.pay < 20_000 and a.pay_or_trade_only and rng.u() < 0.07:
                     a.carer = True
                     break
+        # Pension bunching (a sensitivity; none in the central case): an
+        # employee parent of a child under 12 just over £100,000 pays the
+        # excess into a pension by net pay.
+        u_bunch = rng.u()
+        if any(c <= 11 for c in children):
+            for a in adults:
+                over = adjusted_net_income(a) - CHILDCARE_LIMIT
+                if 0 < over <= A.bunching_reach and a.pay > 0 and a.profit == 0 \
+                        and u_bunch < A.pension_bunching and a.net_pay_pension + over <= a.pay:
+                    a.net_pay_pension = round(a.net_pay_pension + over, 2)
         if children:
             u.cb_registered = rng.u() < 0.90
             top = max(a.gross for a in adults)
-            p_out = 0.85 if top >= HICBC_END else 0.30 if top >= HICBC_START else 0.0
+            p_out = A.cb_opt_out_above if top >= HICBC_END else A.cb_opt_out_band if top >= HICBC_START else 0.0
             u.cb_opt_out = u.cb_registered and rng.u() < p_out
         u.uc_u = rng.u()
         u.design_weight = factor * total_units / n
@@ -490,12 +586,21 @@ def _base_input(a: Adult, country: str, params: dict | None) -> dict:
     return d
 
 
+def adjusted_net_income(a: Adult) -> float:
+    """The adult's adjusted net income as the engine computes it from the
+    inputs `_base_input` gives: total income less net pay pension
+    contributions (the only deduction modelled). Checked against the engine's
+    own figure in the tests."""
+    return a.gross - a.net_pay_pension
+
+
 def _cb_index(u: Unit) -> int | None:
-    """Which adult carries Child Benefit (and the HICBC): the one with the
-    higher adjusted net income (ITEPA 2003 s681B)."""
+    """Which adult carries the HICBC: the partner with the higher adjusted
+    net income (ITEPA 2003 s681C), whoever claims. Child Benefit is put on the
+    same adult, which leaves the unit's total unchanged."""
     if not u.children or not u.cb_registered or u.cb_opt_out:
         return None
-    return max(range(len(u.adults)), key=lambda i: u.adults[i].gross)
+    return max(range(len(u.adults)), key=lambda i: adjusted_net_income(u.adults[i]))
 
 
 def _uc_claim(u: Unit, partner_net: float, partner_ca: float) -> dict:
@@ -527,13 +632,31 @@ def _uc_claim(u: Unit, partner_net: float, partner_ca: float) -> dict:
     return claim
 
 
-def _call(binary, inputs: list[dict]) -> list[dict]:
-    if not inputs:
-        return []
+def partner_uc_earnings(b: Adult, result: dict) -> float:
+    """The partner's earned income for Universal Credit: pay and profit less
+    income tax, NICs and pension contributions (UC Regs 2013 regs 55(5),
+    57(4)); the engine's `partner_earned_pence`."""
+    return b.pay + b.profit - b.net_pay_pension - result["tax"] - result["nic_employee"]
+
+
+def _call_one(binary, inputs: list[dict]) -> list[dict]:
     r = subprocess.run([str(binary)], input=json.dumps(inputs), capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f"uktax failed: {r.stderr.strip()[:500]}")
     return json.loads(r.stdout)
+
+
+ENGINE_JOBS = max(1, min(8, os.cpu_count() or 1))
+
+
+def _call(binary, inputs: list[dict]) -> list[dict]:
+    """One `uktax` run per chunk, run side by side; results in input order."""
+    if not inputs:
+        return []
+    size = -(-len(inputs) // ENGINE_JOBS)
+    chunks = [inputs[i:i + size] for i in range(0, len(inputs), size)]
+    with ThreadPoolExecutor(len(chunks)) as ex:
+        return [o for part in ex.map(lambda c: _call_one(binary, c), chunks) for o in part]
 
 
 def _person_result(o: dict) -> dict:
@@ -552,7 +675,8 @@ def _person_result(o: dict) -> dict:
     }
 
 
-def run_engine(units: list[Unit], binary=DEFAULT_BINARY, params: dict | None = None) -> list[dict]:
+def run_engine(units: list[Unit], binary=DEFAULT_BINARY, params: dict | None = None,
+               assumptions: Assumptions = CENTRAL) -> list[dict]:
     """Each unit's engine results: per adult, and the unit's net income.
     Returns a list parallel to `units` (also stored in `unit.out` when
     `params` is None)."""
@@ -578,8 +702,7 @@ def run_engine(units: list[Unit], binary=DEFAULT_BINARY, params: dict | None = N
             partner_net = 0.0
             partner_ca = 0.0
             if pr:
-                b = u.adults[1]
-                partner_net = b.pay + b.profit - pr["tax"] - pr["nic_employee"]
+                partner_net = partner_uc_earnings(u.adults[1], pr)
                 partner_ca = pr["carers_allowance"]
             d["uc"] = _uc_claim(u, partner_net, partner_ca)
             if "carers_allowance" in d and d["uc"]["carers"] < 1:
@@ -591,7 +714,7 @@ def run_engine(units: list[Unit], binary=DEFAULT_BINARY, params: dict | None = N
     for i, u in enumerate(units):
         people = [heads[i]] + ([partner[i]] if i in partner else [])
         uc_entitled = heads[i]["uc"]
-        uc_paid = uc_entitled if u.uc_u < UC_TAKEUP else 0.0
+        uc_paid = uc_entitled if u.uc_u < assumptions.uc_takeup else 0.0
         gross = sum(a.gross for a in u.adults)
         r = {
             "people": people,
@@ -616,21 +739,27 @@ def run_engine(units: list[Unit], binary=DEFAULT_BINARY, params: dict | None = N
 # --------------------------------------------------------------- calibration
 
 
-def targets(m: dict) -> list[tuple[str, float, str]]:
-    """The published totals the weights reproduce: (name, value, source id)."""
+def targets(m: dict, assumptions: Assumptions = CENTRAL) -> list[tuple[str, float, str]]:
+    """The published totals the weights reproduce: (name, value, source id).
+    Each counts the same thing as its column of `indicators`."""
     hm, ons, dwp = m["hmrc"], m["ons"], m["dwp"]
     pop = ons["population_mid_2025"]
     fam = ons["families_2025"]
     t = []
+    # People aged 16 and over: every one is either an adult of a benefit unit
+    # or a dependent child aged 16 to 19 in one, and `indicators` counts both.
     for c in COUNTRIES:
-        adults = pop[c]["16_plus"]
+        people = pop[c]["16_plus"]
         if c == "england":
-            t.append(("adults (16+), England outside London", adults - pop["london"]["16_plus"], "ons_mye"))
-            t.append(("adults (16+), London", pop["london"]["16_plus"], "ons_mye"))
+            t.append(("people aged 16+, England outside London", people - pop["london"]["16_plus"], "ons_mye"))
+            t.append(("people aged 16+, London", pop["london"]["16_plus"], "ons_mye"))
         else:
-            t.append((f"adults (16+), {c.replace('_', ' ').title()}", adults, "ons_mye"))
-    t.append(("adults aged 66 and over", pop["uk"]["66_plus"], "ons_mye"))
+            t.append((f"people aged 16+, {c.replace('_', ' ').title()}", people, "ons_mye"))
+    t.append(("people aged 66 and over", pop["uk"]["66_plus"], "ons_mye"))
     t.append(("couple families", fam["all_couple_families"], "ons_families"))
+    if assumptions.with_parents:
+        t.append(("single adults living with their parents (lower bound)", fam["non_dependent_children_only"],
+                  "ons_families"))
     dep_all, dep_lone = fam["dependent_children"]["all"], fam["dependent_children"]["lone_parent"]
     for k, label in (("one", "1"), ("two", "2"), ("three_plus", "3+")):
         t.append((f"couples with {label} dependent children", dep_all[k] - dep_lone[k], "ons_families"))
@@ -659,7 +788,7 @@ def targets(m: dict) -> list[tuple[str, float, str]]:
     return t
 
 
-def indicators(units: list[Unit], m: dict) -> np.ndarray:
+def indicators(units: list[Unit], m: dict, assumptions: Assumptions = CENTRAL) -> np.ndarray:
     """Each unit's contribution to each target, in the order of `targets`."""
     hm = m["hmrc"]
     ranges = hm["taxpayers_by_range_2026_27"]
@@ -667,15 +796,18 @@ def indicators(units: list[Unit], m: dict) -> np.ndarray:
     for u in units:
         o = u.out
         n_ad = len(u.adults)
+        n_16 = n_ad + sum(1 for c in u.children if c >= 16)
         row = []
         for c in COUNTRIES:
             if c == "england":
-                row.append(n_ad if (u.country == c and not u.london) else 0)
-                row.append(n_ad if u.london else 0)
+                row.append(n_16 if (u.country == c and not u.london) else 0)
+                row.append(n_16 if u.london else 0)
             else:
-                row.append(n_ad if u.country == c else 0)
+                row.append(n_16 if u.country == c else 0)
         row.append(sum(1 for a in u.adults if a.age >= PENSION_AGE))
         row.append(1 if n_ad == 2 else 0)
+        if assumptions.with_parents:
+            row.append(1 if u.tenure == "with_parents" else 0)
         k = len(u.children)
         for kk in (1, 2, 3):
             hit = (k == kk) if kk < 3 else (k >= 3)
@@ -761,17 +893,20 @@ class Population:
     fitted: np.ndarray
     margins: dict
     seed: int
+    assumptions: Assumptions = CENTRAL
 
 
-def build(n: int = 30_000, seed: int = 1, binary=DEFAULT_BINARY, margins: dict | None = None) -> Population:
+def build(n: int = 30_000, seed: int = 1, binary=DEFAULT_BINARY, margins: dict | None = None,
+          assumptions: Assumptions = CENTRAL) -> Population:
     m = margins or load_margins()
-    units = generate(n, seed, m)
-    run_engine(units, binary)
-    t = targets(m)
-    A = indicators(units, m)
+    units = generate(n, seed, m, assumptions)
+    run_engine(units, binary, assumptions=assumptions)
+    t = targets(m, assumptions)
+    A = indicators(units, m, assumptions)
     d = np.array([u.design_weight for u in units])
     w, rep = calibrate(A, d, np.array([x[1] for x in t]))
-    return Population(units=units, weights=w, targets=t, fitted=rep["fitted"], margins=m, seed=seed)
+    return Population(units=units, weights=w, targets=t, fitted=rep["fitted"], margins=m, seed=seed,
+                      assumptions=assumptions)
 
 
 def aggregates(pop: Population) -> dict:
@@ -789,6 +924,8 @@ def aggregates(pop: Population) -> dict:
         "carers_allowance": tot("carers_allowance"),
         "units": float(w.sum()),
         "adults": float(sum(wi * len(u.adults) for wi, u in zip(w, pop.units))),
+        "people_16_plus": float(sum(wi * (len(u.adults) + sum(1 for c in u.children if c >= 16))
+                                    for wi, u in zip(w, pop.units))),
         "taxpayers": float(sum(wi * sum(1 for p in u.out["people"] if p["tax"] > 0) for wi, u in zip(w, pop.units))),
         "hicbc_payers": float(sum(wi for wi, u in zip(w, pop.units) if u.out["hicbc"] > 0)),
         "uc_housing": float(sum(wi for wi, u in zip(w, pop.units) if u.out["uc"] > 0 and u.tenure != "owned")),
@@ -796,50 +933,70 @@ def aggregates(pop: Population) -> dict:
 
 
 def cliff_exposure(pop: Population) -> dict:
-    """Weighted counts of benefit units near each cliff of the 2026-27 system."""
+    """Weighted counts of benefit units (or people) near each cliff of the
+    2026-27 system. For each count `key`, `n_key` is the number of synthetic
+    units behind it: the count is only as good as that number allows."""
     w = pop.weights
     out = {}
 
-    def count(pred):
-        return float(sum(wi for wi, u in zip(w, pop.units) if pred(u)))
+    def count(key, pred):
+        hits = [wi for wi, u in zip(w, pop.units) if pred(u)]
+        out[key] = float(sum(hits))
+        out["n_" + key] = len(hits)
+
+    def people(key, pred):
+        """People (adults) for whom pred(adult, result) holds."""
+        tot, n = 0.0, 0
+        for wi, u in zip(w, pop.units):
+            k = sum(1 for a, p in zip(u.adults, u.out["people"]) if pred(a, p))
+            tot += wi * k
+            n += 1 if k else 0
+        out[key] = float(tot)
+        out["n_" + key] = n
 
     def childcare_family(u, max_age):
         if not any(c <= max_age for c in u.children):
             return False
         return all(a.pay + a.profit >= CHILDCARE_MIN_EARNINGS for a in u.adults)
 
-    def any_ani(u, lo, hi):
-        return any(lo <= p["ani"] < hi for p in u.out["people"])
+    def just_below(u):
+        return (any(CHILDCARE_LIMIT - 5_000 <= p["ani"] for p in u.out["people"])
+                and all(p["ani"] <= CHILDCARE_LIMIT for p in u.out["people"]))
 
-    out["childcare_below_cliff"] = count(lambda u: childcare_family(u, 11) and any_ani(u, CHILDCARE_LIMIT - 5_000, CHILDCARE_LIMIT + 0.01)
-                                         and all(p["ani"] <= CHILDCARE_LIMIT for p in u.out["people"]))
-    out["childcare_above_cliff"] = count(lambda u: childcare_family(u, 11) and any_ani(u, CHILDCARE_LIMIT + 0.01, CHILDCARE_LIMIT + 5_000))
-    out["funded_hours_below_cliff"] = count(lambda u: childcare_family(u, 4) and any_ani(u, CHILDCARE_LIMIT - 5_000, CHILDCARE_LIMIT + 0.01)
-                                            and all(p["ani"] <= CHILDCARE_LIMIT for p in u.out["people"]))
-    out["childcare_families_over_limit"] = count(lambda u: childcare_family(u, 11) and any(p["ani"] > CHILDCARE_LIMIT for p in u.out["people"]))
-    out["hicbc_band"] = count(lambda u: u.out["child_benefit"] > 0 and any(HICBC_START < p["ani"] < HICBC_END for p in u.out["people"]))
-    out["hicbc_paying"] = count(lambda u: u.out["hicbc"] > 0)
+    def just_above(u):
+        return any(CHILDCARE_LIMIT < p["ani"] < CHILDCARE_LIMIT + 5_000 for p in u.out["people"])
+
+    def higher_ani(u):
+        return max(p["ani"] for p in u.out["people"])
+
+    # Tax-Free Childcare (UK-wide): a child under 12.
+    count("childcare_below_cliff", lambda u: childcare_family(u, 11) and just_below(u))
+    count("childcare_above_cliff", lambda u: childcare_family(u, 11) and just_above(u))
+    count("childcare_families_over_limit",
+          lambda u: childcare_family(u, 11) and any(p["ani"] > CHILDCARE_LIMIT for p in u.out["people"]))
+    # The working-parent funded hours are England's: a child aged 0 to 4.
+    count("funded_hours_below_cliff", lambda u: u.country == "england" and childcare_family(u, 4) and just_below(u))
+    count("funded_hours_above_cliff", lambda u: u.country == "england" and childcare_family(u, 4) and just_above(u))
+    # The HICBC falls on the partner with the higher adjusted net income.
+    count("hicbc_band", lambda u: u.out["child_benefit"] > 0 and HICBC_START < higher_ani(u) < HICBC_END)
+    count("hicbc_paying", lambda u: u.out["hicbc"] > 0)
     out["hicbc_total"] = float(sum(wi * u.out["hicbc"] for wi, u in zip(w, pop.units)))
     limit = CA_EARNINGS_LIMIT_WEEKLY
-
-    def carers(pred):
-        return float(sum(wi * sum(1 for a, p in zip(u.adults, u.out["people"]) if a.carer and pred(p))
-                         for wi, u in zip(w, pop.units)))
-    out["carers_within_20_below_limit"] = carers(lambda p: p["carers_allowance"] > 0 and p["ca_weekly_earnings"] > limit - 20)
-    out["carers_within_20_above_limit"] = carers(lambda p: p["carers_allowance"] == 0 and limit < p["ca_weekly_earnings"] <= limit + 20)
-    out["carers_receiving"] = carers(lambda p: p["carers_allowance"] > 0)
-    out["pa_taper_people"] = float(sum(wi * sum(1 for p in u.out["people"] if 100_000 < p["ani"] < 125_140)
-                                       for wi, u in zip(w, pop.units)))
-    out["pa_taper_within_5k_below"] = float(sum(wi * sum(1 for p in u.out["people"] if 95_000 <= p["ani"] <= 100_000)
-                                                for wi, u in zip(w, pop.units)))
-    out["uc_in_work"] = count(lambda u: u.out["uc"] > 0 and any(a.pay + a.profit > 0 for a in u.adults))
+    people("carers_within_20_below_limit",
+           lambda a, p: a.carer and p["carers_allowance"] > 0 and p["ca_weekly_earnings"] > limit - 20)
+    people("carers_within_20_above_limit",
+           lambda a, p: a.carer and p["carers_allowance"] == 0 and limit < p["ca_weekly_earnings"] <= limit + 20)
+    people("carers_receiving", lambda a, p: a.carer and p["carers_allowance"] > 0)
+    people("pa_taper_people", lambda a, p: 100_000 < p["ani"] < 125_140)
+    people("pa_taper_within_5k_below", lambda a, p: 95_000 <= p["ani"] <= 100_000)
+    count("uc_in_work", lambda u: u.out["uc"] > 0 and any(a.pay + a.profit > 0 for a in u.adults))
     return out
 
 
 def reform(pop: Population, params: dict, binary=DEFAULT_BINARY) -> dict:
     """Run the same weighted population with other figures; the change in each
     unit's net income. Cost is to the Exchequer (positive: households gain)."""
-    res = run_engine(pop.units, binary, params=params)
+    res = run_engine(pop.units, binary, params=params, assumptions=pop.assumptions)
     w = pop.weights
     delta = np.array([r["net"] - u.out["net"] for r, u in zip(res, pop.units)])
     d_tax = np.array([r["tax"] - u.out["tax"] for r, u in zip(res, pop.units)])
@@ -852,6 +1009,8 @@ def reform(pop: Population, params: dict, binary=DEFAULT_BINARY) -> dict:
         "params": params,
         "cost": float(w @ delta),
         "income_tax_change": float(w @ d_tax),
+        "income_tax_change_outside_scotland": float(
+            w @ (d_tax * np.array([u.country != "scotland" for u in pop.units]))),
         "nic_change": float(w @ d_nic),
         "uc_change": float(w @ d_uc),
         "hicbc_change": float(w @ d_hicbc),

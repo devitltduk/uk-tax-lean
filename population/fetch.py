@@ -114,31 +114,38 @@ SOURCES = {
     ),
 }
 
-# Figures published only as text in a release. Each with its page and sentence.
+# Figures published only as text in a release. Each with its page (a dated
+# edition, not a "latest" address that moves), the sentence it comes from, and
+# the date the sentence was last checked on that page. Statistics pages have no
+# stable file to checksum; the quote and the dated page are the check.
 TEXT_FIGURES = {
     "uc_share_with_children_aug_2026": {
         "value": 0.441,
         "page": "https://www.gov.uk/government/statistics/universal-credit-statistics-29-april-2013-to-13-august-2026/universal-credit-quarterly-statistics-29-april-2013-to-13-august-2026",
         "quote": "Households with children accounted for 44.1% of households on Universal Credit with a payment in August 2026.",
         "publisher": "Department for Work and Pensions",
+        "retrieved": "2026-11-27",
     },
     "private_rent_uk_monthly_oct_2026": {
         "value": 1411,
-        "page": "https://www.ons.gov.uk/economy/inflationandpriceindices/bulletins/privaterentandhousepricesuk/latest",
+        "page": "https://www.ons.gov.uk/economy/inflationandpriceindices/bulletins/privaterentandhousepricesuk/november2026",
         "quote": "The average monthly private rent in the UK was £1,411 in October 2026.",
         "publisher": "Office for National Statistics",
+        "retrieved": "2026-11-28",  # edition of 18 November 2026
     },
     "private_rent_london_monthly_oct_2026": {
         "value": 2350,
-        "page": "https://www.ons.gov.uk/economy/inflationandpriceindices/bulletins/privaterentandhousepricesuk/latest",
+        "page": "https://www.ons.gov.uk/economy/inflationandpriceindices/bulletins/privaterentandhousepricesuk/november2026",
         "quote": "Average rent was highest in London (£2,350) and lowest in the North East (£793) in October 2026.",
         "publisher": "Office for National Statistics",
+        "retrieved": "2026-11-28",  # edition of 18 November 2026
     },
     "social_rent_weekly_england_2025_26": {
         "value": 121.72,
         "page": "https://www.gov.uk/government/statistics/private-registered-provider-social-housing-stock-and-rents-in-england-2025-to-2026/private-registered-providers-stock-and-rents-in-england-summary-key-facts",
         "quote": "Average general needs net rent £121.72 per week",
         "publisher": "Regulator of Social Housing",
+        "retrieved": "2026-11-27",
     },
 }
 
@@ -267,6 +274,7 @@ def extract_hmrc() -> dict:
         "ready_reckoner": {
             "basic_rate_1p": trr_row("Change basic rate by 1p"),
             "personal_allowance_100": trr_row("Change personal allowance by £100"),
+            "personal_allowance_10pc": trr_row("Change personal allowance by 10%"),
         },
         "taxpayers_by_range_2026_27": ranges,
         "taxpayers_all_ranges_2026_27": {"taxpayers": num(total[9]) * 1e3, "total_income": num(total[10]) * 1e6,
@@ -370,6 +378,16 @@ def extract_ons() -> dict:
                                                     "Five people", "Six or more people")),
         "one_person_households": est("5", "One person"),
         "living_alone_65_plus": est("6", "65 and over"),
+        # Grown-up ("non-dependent") children living with their parents, in
+        # families with non-dependent children only: people in those families
+        # (Table 2) less their parents (Table 1), for married, opposite-sex
+        # cohabiting and lone parent families. Civil partner and same-sex
+        # families are left out (ONS gives them only with childless ones), and
+        # so are families that also have dependent children: a lower bound.
+        "non_dependent_children_only": (
+            (est("2", "Non-dependent children only", 0) - 2 * est("1", "Non-dependent children only", 0))
+            + (est("2", "Non-dependent children only", 1) - 2 * est("1", "Non-dependent children only", 1))
+            + (est("2", "Non-dependent children only", 2) - est("1", "Non-dependent children only", 2))),
     }
 
     mye = sheets.read(RAW / "ons_mye.xlsx")["MYE2 - Persons"]
@@ -429,7 +447,7 @@ def main() -> None:
                         "licence_url": OGL_URL, "retrieved": retrieved, "sha256": digest}
     for sid, fig in TEXT_FIGURES.items():
         sources[sid] = {"title": fig["quote"], "publisher": fig["publisher"], "url": fig["page"],
-                        "licence": OGL, "licence_url": OGL_URL, "retrieved": "2026-11-27",
+                        "licence": OGL, "licence_url": OGL_URL, "retrieved": fig["retrieved"],
                         "sha256": None}
     data = {
         "note": "Extracted by population/fetch.py from published open statistics. Do not edit by hand.",
