@@ -126,11 +126,48 @@ function household() {
   return c;
 }
 
+// A random state of the page's form, as web/state.js turns it into model input.
+const { withDefaults, buildInput, yearlyPay, AGES, ENGLISH_CTR_COUNCILS } = await import(path.join(ROOT, "web/state.js"));
+const { HOUSEHOLDS } = await import(path.join(ROOT, "web/households.js"));
+const pounds = (lo, hi) => String(int(lo, hi));
+const coin = (p) => rand() < p;
+function pageState() {
+  const kids = Array.from({ length: pick([0, 0, 1, 2, 3]) }, () => ({ age: pick(AGES)[0], cost: coin(0.4) ? pounds(0, 15000) : "0" }));
+  return withDefaults({
+    pay: pounds(0, pick([20000, 60000, 140000])), per: pick(["year", "month"]), kids,
+    country: pick(["england", "england", "wales", "scotland", "northern_ireland"]), period: pick(["monthly", "weekly", "annual"]),
+    partner: coin(0.15), partnerPay: pounds(0, 80000), uc: coin(0.4), ucCouple: coin(0.2), ucHealth: pick(["none", "none", "new", "protected"]),
+    selfEmployed: coin(0.15), tradeReceipts: pounds(0, 50000), tradeExpenses: pounds(0, 15000), mif: coin(0.5),
+    carer: coin(0.2), carerOverlap: coin(0.2) ? pounds(0, 100) : "0",
+    pipDaily: pick(["none", "none", "standard", "enhanced"]), pipMobility: pick(["none", "standard", "enhanced"]),
+    dlaCare: pick(["none", "none", "lowest", "middle", "highest"]), dlaMobility: pick(["none", "lower", "higher"]),
+    aa: pick(["none", "none", "lower", "higher"]),
+    pensionAge: coin(0.2), statePension: pick(["241.30", "184.90", pounds(0, 300)]), otherPension: pounds(0, 20000),
+    pc: coin(0.6), pcBefore2016: coin(0.5), capital: pounds(0, 30000),
+    rent: pounds(0, 1500), rentPer: pick(["month", "week"]), tenure: pick(["social", "private"]), lha: coin(0.5) ? pounds(0, 1200) : "",
+    hb: coin(0.3), hbAccommodation: pick(["specified", "temporary"]),
+    councilTax: pounds(0, 3000), ctr: coin(0.4), ctrCouncil: pick(["", ...ENGLISH_CTR_COUNCILS.map(([v]) => v)]),
+    meals: coin(0.4), student: coin(0.15), studentLiving: pick(["A", "B", "C", "D"]), studentIncome: pounds(0, 60000),
+    cgWeekly: coin(0.5) ? pounds(0, 400) : "0",
+  });
+}
+function pageHousehold() {
+  const st = pageState();
+  const c = buildInput(st, yearlyPay(st));
+  if (rand() < 0.4) c.params = params();
+  if (rand() < 0.1) c.cliff_map = { max_pay_pence: 15_000_000 };
+  return c;
+}
+const examples = HOUSEHOLDS.map((h) => withDefaults(h.state)).map((st) => buildInput(st, yearlyPay(st)));
+
 const golden = JSON.parse(readFileSync(path.join(ROOT, "tests/golden.json"), "utf8")).map((c) => c.input);
 const cases = [
   ...golden.map((input) => ["golden", input]),
   ...Array.from({ length: N }, () => ["golden, varied", mutate(pick(golden))]),
   ...Array.from({ length: N }, () => ["household", household()]),
+  ...Array.from({ length: N }, () => ["page household", pageHousehold()]),
+  ...examples.flatMap((c) => [["example household", c], ["example household, other figures", { ...c, params: params() }],
+    ["example household, cliff map", { ...c, cliff_map: { max_pay_pence: 15_000_000 } }]]),
 ];
 
 let failures = 0;
@@ -163,7 +200,8 @@ const nb = nativeRun(batch);
 if (wb !== nb) fail("golden, as one array", "(all golden inputs)", wb.slice(0, 200), nb.slice(0, 200));
 
 console.log(
-  `${cases.length} inputs (${golden.length} golden, ${N} golden varied, ${N} households; ` +
+  `${cases.length} inputs (${golden.length} golden, ${N} golden varied, ${N} households, ${N} from the page's form, ` +
+    `${examples.length} example households three ways; ` +
     `${errors} rejected by the model, with the same message on both), plus the golden inputs as one ` +
     `array and the ${accepted.length} accepted inputs as one array: ${failures} mismatches (seed ${SEED})`,
 );

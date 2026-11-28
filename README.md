@@ -1676,21 +1676,71 @@ SDLT, with 1,000 random cases each; reliefs and allowances).
 A prototype: `web/` is a static page that runs the model in the browser, with no
 server, from a WebAssembly build of `uktax`. It opens on what the threshold
 freeze costs the visitor (below), then take-home pay with its breakdown, a
-take-home-against-pay chart with the cliffs from the model's cliff map, an
-advanced area to try other figures, and a button to run the golden cases in the
-page. Pay, where you live and children are up front; savings, pension, partner
-and benefits are under "More about you". It is laid out for a 375px phone first,
-keeps the core inputs in the address so a shared link gives the same figure, and
-works offline once loaded (`web/sw.js` caches the page, the model and the font,
-Archivo, self-hosted under the SIL Open Font Licence in `web/fonts/`).
+take-home-against-pay chart with the cliffs from the model's cliff map, a
+before-and-after view of any change to the figures, eleven example households
+under the same change, and a button to run the golden cases in the page. Pay,
+where you live and children are up front; everything else is in five "more about
+you" sections: savings, pension, children, partner and Universal Credit; work and
+caring (self-employment with the UC minimum income floor, Carer's Allowance, PIP,
+DLA, Attendance Allowance); pension age (State Pension, other pensions, Pension
+Credit); housing and council tax (rent, Housing Benefit for pensioners and in
+supported or temporary accommodation, Council Tax Reduction: the pensioner scheme,
+Wales, Scotland, and the five English councils the model has); and school and
+study (free school meals, student support, the Childcare Grant). It is laid out
+for a 375px phone first, keeps the core inputs and any changed figures in the
+address so a shared link gives the same figures, and works offline once loaded
+(`web/sw.js` caches the page, the model and the font, Archivo, self-hosted under
+the SIL Open Font Licence in `web/fonts/`).
+
+The page's own logic is in `web/state.js`, with no DOM, so Node tests it: the form
+as a state, the model input built from it (`buildInput`, which leaves out what the
+model refuses in combination and says so, e.g. Tax-Free Childcare with
+self-employment), the result read back as lines of take-home (`summarise`), and the
+address (`encodeQuery`, `decodeQuery`). The example households are one data file,
+`web/households.js`.
 
 Every figure comes from the model except these, which the page labels as worked
 out on the page: the monthly figures (the year ÷ 12), the chart tooltip's share of
-each extra £1 kept (from neighbouring points), and "higher rate starts" in the
-method table (the allowance plus the basic rate limit). The model is the one the
+each extra £1 kept (from neighbouring points), "higher rate starts" in the
+method table (the allowance plus the basic rate limit), unit conversions of the
+inputs (a weekly State Pension × 52, rent between weeks and months, childcare a
+year ÷ 12 for UC), and two sums. **Take-home**: the model's own net-income figure
+(`net_income_millionths_pence`, or the variants with free school meals or Carer's
+Allowance) where it covers every line; where the household also gets benefits it
+leaves out (PIP, DLA, AA, Pension Credit, Housing Benefit, Council Tax Reduction,
+Scottish Child Payment, the Childcare Grant, the Parents' Learning Allowance) or has
+income other than pay (so the model gives no net income), the model's lines added
+up, and the page says so. With Carer's Allowance the income tax line is the
+model's net income with the allowance taxed, less the other lines. **Cliffs compared**:
+which cliffs are new, gone or moved is matched on the page from the two cliff maps,
+by kind and in pay order. The model is the one the
 proofs are about; the proofs cover the properties listed in
 [What is proved](#what-is-proved), not agreement with the law. The cliff table
-says there are none only where the list is proved complete.
+says there are none only where the list is proved complete, and names the benefits
+in the take-home that the cliff map leaves out.
+
+**Before and after a change.** The baseline is the 2026-27 figures; the visitor
+changes any figure in the editor (or presses "Personal allowance +£1,000" or
+"Thresholds risen with CPI"). For their household the page shows take-home as it is
+and with the change, the change line by line, whether the guarantees hold for the
+new figures (`params_check`, each broken condition by name), and the cliffs from
+the two cliff maps marked new, gone, moved or unchanged. "Copy the comparison"
+copies a plain-text summary with a link; the link carries each changed figure as
+`p.<field>=<value>` in the model's own units (e.g.
+`?pay=30000&p.personal_allowance_pence=1357000`), with the pay, country, children
+and pay period, and nothing else about the household.
+
+**Example households.** Eleven illustrative households in `web/households.js`, each
+with a short label and description, worked out as it is and with the change: a
+single earner on median pay, a couple with two children and childcare, a lone
+parent on Universal Credit, a pensioner on State Pension and Pension Credit, a
+carer, a self-employed person on UC, a lone parent near £100,000 with a toddler, a
+Scottish taxpayer, a student parent, a pensioner renting on Housing Benefit, and a
+disabled worker on PIP. Typical figures are cited (median full-time pay from ONS
+ASHE 2026, £40,911; Scotland's from the Scottish Government's ASHE 2026 weekly
+median; the UK average private rent from ONS's November 2026 release; the State
+Pension rates); the rest are round figures marked "illustrative". They are
+examples, not population estimates: no counts or costs are attached.
 
 **What the freeze costs you.** The headline is the visitor's 2026-27 income tax
 and employee NICs with the thresholds as they are, less the same with the frozen
@@ -1728,7 +1778,7 @@ annual pay are worked by hand in `tests/golden.json`: for example £30,000 costs
 income tax, £598.72 less NICs, since a higher upper earnings limit charges 8 %
 rather than 2 % on more of the pay).
 
-**Your own figures.** "Try your own figures" loads the 2026-27 rates and
+**Your own figures.** "Change the figures" loads the 2026-27 rates and
 thresholds from the model (personal allowance and its taper threshold, the basic
 rate limit, the NIC thresholds per period, the income tax, dividend and NIC rates,
 the HICBC threshold and step, the childcare income limit, the UC taper; savings
@@ -1774,8 +1824,13 @@ number in an input rescaled, so some are rejected) and 1,000 random households
 through both builds and requires identical JSON text, and the same error message
 where the model rejects an input. About 40 % of the households carry a parameter
 set other than 2026-27 (fixed sets, including ones that break the conditions, and
-random edits), and about 10 % ask for the cliff map. It runs in CI (the `wasm` job). On 2026-11-27:
-2,285 inputs, 0 mismatches. In Chrome, the golden inputs give output whose
+random edits), and about 10 % ask for the cliff map. It also runs 1,000 households built by the page's own form code (`web/state.js`)
+with every input it offers set at random, and each example household as it is,
+with another parameter set and with the cliff map. It runs in CI (the `wasm` job),
+followed by `node --test web/*.test.mjs`: the address round-trips a reform, every
+example household gives byte for byte the native binary's JSON, and three take-home
+figures worked by hand (£32,976.00 on median pay, £12,376.00 for the pensioner on
+Pension Credit, £12,495.40 for the carer). In Chrome, the golden inputs give output whose
 SHA-256 equals the native binary's.
 
 **Measured** (2026-11-27, `-O2`, a desktop machine, Chrome and Node 26):
@@ -1797,9 +1852,9 @@ times slower.
 you can edit are those of `TaxParams`; everything else (benefit amounts, Scottish
 rates, NIC thresholds on the page, and the rest) stays 2026-27, and the golden
 cases and PolicyEngine comparisons check 2026-27 only. The page asks only for the inputs above; the rest
-of the model (self-employment, disability and carer benefits, Pension Credit,
-Housing Benefit, council tax, CGT, the land taxes and so on) is reachable through
-`calculate` with the CLI's JSON but has no form. Upstream Lean does not test its
+of the model (property income, CGT, the land taxes, company cars, Maternity
+Allowance, new style JSA and ESA, the Winter Fuel Payment, a couple's Pension
+Credit and so on) is reachable through `calculate` with the CLI's JSON but has no form. Upstream Lean does not test its
 Emscripten build (the job is switched off in its CI), so a toolchain upgrade may
 need the patch updated; the equivalence check is what tells us the build is
 still right.

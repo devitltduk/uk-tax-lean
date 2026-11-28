@@ -1,8 +1,8 @@
 // Keeps the calculator working offline once it has loaded: the page, its
 // scripts, the font and the WebAssembly model are cached on first visit and
 // served from the cache after that, refreshed in the background when online.
-const CACHE = "uktax-v1";
-const FILES = ["./", "index.html", "style.css", "app.js", "model.js", "fonts/archivo.woff2", "dist/uktax.mjs", "dist/uktax.wasm"];
+const CACHE = "uktax-v2";
+const FILES = ["./", "index.html", "style.css", "app.js", "model.js", "state.js", "households.js", "fonts/archivo.woff2", "dist/uktax.mjs", "dist/uktax.wasm"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
