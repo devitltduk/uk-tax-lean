@@ -3,135 +3,270 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>UK take-home pay 2026-27 (prototype)</title>
+<title>What the tax threshold freeze costs you, 2026-27</title>
+<meta name="description" content="Enter your pay to see how much more income tax and National Insurance you pay in 2026-27 because the thresholds were frozen instead of rising with inflation. Worked out in your browser; nothing is sent anywhere.">
+<meta name="theme-color" content="#2b1438">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="dist/uktax.mjs">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <p class="badge">Prototype</p>
-  <h1>UK take-home pay, 2026-27</h1>
-  <p class="lede">
-    The figures on this page are computed in your browser by <code>uktax</code>, the Lean model the
-    repository's proofs are about, compiled to WebAssembly; the two worked out on the page itself are
-    labelled. The proofs cover stated properties of the model (for example, that income tax never falls as
-    income rises, and every pay at which take-home can fall); they do not prove that it follows the law,
-    which the hand-worked golden cases and the comparison with PolicyEngine test. Nothing is sent to a server.
-  </p>
-  <p class="status" id="status" role="status">Loading the model…</p>
+<a class="skip" href="#freeze">Skip to your figure</a>
+
+<header class="bar">
+  <div class="bar-inner">
+    <p class="mark">Tax freeze calculator <span>2026-27</span></p>
+    <nav aria-label="Sections">
+      <ul>
+        <li><a href="#freeze">The freeze</a></li>
+        <li><a href="#method">How it’s worked out</a></li>
+        <li><a href="#takehome">Take-home</a></li>
+        <li><a href="#cliffs">Pay-rise cliffs</a></li>
+        <li><a href="#own">Your own figures</a></li>
+        <li><a href="#about">About</a></li>
+      </ul>
+    </nav>
+  </div>
 </header>
 
 <main>
-  <form id="form" class="panel" autocomplete="off">
-    <h2>Your situation</h2>
+<form id="form" autocomplete="off" novalidate>
 
-    <fieldset>
-      <legend>Income for the year</legend>
-      <label>Pay (£ a year, before tax)
-        <input name="pay" type="number" min="0" step="0.01" value="60000" inputmode="decimal"></label>
-      <label>Savings interest (£)
-        <input name="savings" type="number" min="0" step="0.01" value="0" inputmode="decimal"></label>
-      <label>Dividends (£)
-        <input name="dividends" type="number" min="0" step="0.01" value="0" inputmode="decimal"></label>
-      <label>Pension contributions, relief at source (£ gross)
-        <input name="pension" type="number" min="0" step="0.01" value="0" inputmode="decimal"></label>
-      <label>Paid
-        <select name="period">
-          <option value="annual">annually (or a director)</option>
-          <option value="monthly" selected>monthly</option>
-          <option value="weekly">weekly</option>
-        </select></label>
-      <label>Where you live
-        <select name="country">
+<section class="lead" id="freeze" aria-labelledby="freeze-title">
+  <div class="you">
+    <h1 id="freeze-title">What the tax freeze costs you this year</h1>
+
+    <div class="field pay">
+      <label for="pay">Your pay before tax</label>
+      <div class="pay-row">
+        <span class="pound" aria-hidden="true">£</span>
+        <input id="pay" name="pay" type="text" inputmode="decimal" value="30,000"
+          aria-describedby="pay-help" spellcheck="false" enterkeyhint="done">
+        <div class="seg" role="radiogroup" aria-label="Pay is per">
+          <label><input type="radio" name="per" value="year" checked><span>a year</span></label>
+          <label><input type="radio" name="per" value="month"><span>a month</span></label>
+        </div>
+      </div>
+      <p class="help" id="pay-help" hidden></p>
+    </div>
+
+    <div class="pair">
+      <div class="field">
+        <label for="country">Where you live</label>
+        <select id="country" name="country">
           <option value="england" selected>England</option>
           <option value="wales">Wales</option>
           <option value="northern_ireland">Northern Ireland</option>
           <option value="scotland">Scotland</option>
-        </select></label>
-    </fieldset>
-
-    <fieldset>
-      <legend>Children</legend>
-      <label>Children you get Child Benefit for
-        <input name="children" type="number" min="0" max="6" step="1" value="0"></label>
-      <div id="kids"></div>
-      <p class="hint">Childcare help (Tax-Free Childcare, funded hours) follows England's rules.</p>
-    </fieldset>
-
-    <fieldset>
-      <legend>Household and benefits</legend>
-      <label class="check"><input name="partner" type="checkbox"> I have a partner who works</label>
-      <label class="dep" data-dep="partner">Partner's pay (£ a year)
-        <input name="partnerPay" type="number" min="0" step="0.01" value="30000"></label>
-      <label class="check"><input name="uc" type="checkbox"> Claim Universal Credit</label>
-      <label class="dep check" data-dep="uc"><input name="ucCouple" type="checkbox"> Claiming as a couple (partner not working)</label>
-      <label class="dep" data-dep="uc">Rent (£ a month)
-        <input name="rent" type="number" min="0" step="0.01" value="0"></label>
-      <label>Marriage Allowance
-        <select name="ma">
-          <option value="">none</option>
-          <option value="receive">my spouse transfers it to me</option>
-          <option value="transfer">I transfer it to my spouse</option>
-        </select></label>
-    </fieldset>
-
-    <fieldset id="figures">
-      <legend>Figures</legend>
-      <p class="hint">The 2026-27 rates and thresholds, loaded from the model. Change any of them and
-        everything on the page is recomputed with yours. Only figures can change, not the rules.</p>
-      <div id="paramFields" class="params"></div>
-      <button type="button" id="resetParams">Reset to 2026-27</button>
-      <p class="check-status" id="paramsStatus" role="status"></p>
-    </fieldset>
-  </form>
-
-  <section class="panel results" aria-live="polite">
-    <h2>Take-home</h2>
-    <p class="error" id="error" hidden></p>
-    <div id="result">
-      <p class="hero"><span id="net">–</span><span class="unit">a year</span></p>
-      <p class="sub" id="netMonthly"></p>
-      <table class="breakdown" id="breakdown"><tbody></tbody></table>
-      <p class="hint" id="timing"></p>
+        </select>
+      </div>
+      <div class="field">
+        <label for="children">Children</label>
+        <div class="stepper">
+          <button type="button" class="step" data-step="-1" aria-label="One child fewer">−</button>
+          <input id="children" name="children" type="number" min="0" max="6" step="1" value="0" inputmode="numeric">
+          <button type="button" class="step" data-step="1" aria-label="One child more">+</button>
+        </div>
+      </div>
     </div>
-  </section>
 
-  <section class="panel chart-panel">
-    <h2>Take-home against pay</h2>
-    <p class="hint">Your situation as above with pay swept from £0, computed live by the model. Marked points are cliffs:
-      a penny more pay leaves you worse off. Shaded ranges are runs of small steps.</p>
-    <div class="chart" id="chart"></div>
-    <p class="hint" id="cliffNote"></p>
-    <details open>
-      <summary>Cliffs (from the model's cliff map)</summary>
-      <table class="cliffs" id="cliffs"><thead><tr><th>Pay rises past</th><th>What steps</th><th>Take-home falls by</th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <div class="card" aria-live="polite" aria-atomic="true">
+    <p class="status" id="status" role="status">Loading the calculator…</p>
+    <div id="freezeResult" hidden>
+      <p class="figure"><span id="fFigure">£0</span> <span class="per" id="fPer">a year</span></p>
+      <p class="sentence" id="fSentence"></p>
+      <dl class="split">
+        <div><dt>Income tax</dt><dd id="fTax"></dd></div>
+        <div><dt>National Insurance</dt><dd id="fNic"></dd></div>
+      </dl>
+      <div class="card-actions">
+        <button type="button" class="act" id="share">Copy to share</button>
+        <a class="card-link" href="#method">How this was worked out</a>
+      </div>
+      <p class="copied" id="copied" role="status"></p>
+      <p class="source">Source: income tax and National Insurance for 2026-27 worked out by the uk-tax-lean model
+        with the thresholds as they are, and with them risen each year by September CPI (ONS series D7G7).</p>
+    </div>
+    <p class="error" id="fError" hidden></p>
+  </div>
+  <details class="more" id="more">
+      <summary>More about you <span class="summary-hint">savings, pension, partner, benefits</span></summary>
+      <div class="more-body">
+        <div class="field">
+          <label for="period">How often you’re paid</label>
+          <select id="period" name="period">
+            <option value="monthly" selected>Monthly</option>
+            <option value="weekly">Weekly</option>
+            <option value="annual">Yearly, or I’m a company director</option>
+          </select>
+          <p class="help">National Insurance is worked out each pay period, so this changes it slightly.</p>
+        </div>
+        <div class="field"><label for="savings">Savings interest, £ a year</label>
+          <input id="savings" name="savings" type="text" inputmode="decimal" value="0"></div>
+        <div class="field"><label for="dividends">Dividends, £ a year</label>
+          <input id="dividends" name="dividends" type="text" inputmode="decimal" value="0"></div>
+        <div class="field"><label for="pension">Pension contributions with tax relief added by the provider, £ a year (gross)</label>
+          <input id="pension" name="pension" type="text" inputmode="decimal" value="0"></div>
+
+        <div id="kids" class="kids"></div>
+        <p class="help" id="kids-help" hidden>Help with childcare (Tax-Free Childcare, funded hours) follows England’s rules wherever you live.</p>
+
+        <label class="check"><input type="checkbox" name="partner" id="partner"> I have a partner who works</label>
+        <div class="field dep" data-dep="partner"><label for="partnerPay">Partner’s pay, £ a year</label>
+          <input id="partnerPay" name="partnerPay" type="text" inputmode="decimal" value="30,000"></div>
+        <label class="check"><input type="checkbox" name="uc" id="uc"> I claim Universal Credit</label>
+        <label class="check dep" data-dep="uc"><input type="checkbox" name="ucCouple"> We claim as a couple (my partner doesn’t work)</label>
+        <div class="field dep" data-dep="uc"><label for="rent">Rent, £ a month</label>
+          <input id="rent" name="rent" type="text" inputmode="decimal" value="0"></div>
+        <div class="field">
+          <label for="ma">Marriage Allowance</label>
+          <select id="ma" name="ma">
+            <option value="">None</option>
+            <option value="receive">My spouse transfers theirs to me</option>
+            <option value="transfer">I transfer mine to my spouse</option>
+          </select>
+        </div>
+      </div>
     </details>
-  </section>
+</section>
 
-  <section class="panel">
-    <h2>Self-check</h2>
-    <p>Runs the hand-worked golden cases (<code>tests/golden.json</code>) through the model in this page.
-      Needs the page served from the repository root.</p>
-    <button type="button" id="golden">Run the golden cases</button>
-    <p id="goldenResult" role="status"></p>
-  </section>
+<section class="block" id="curve" aria-labelledby="curve-title">
+  <h2 id="curve-title">The cost at every pay</h2>
+  <p class="intro">Your situation, with pay from £0 up. The cost rises as more of your pay falls in the band the
+    allowance would have covered, and again in the higher rate band. Above about £64,000 of pay, part of it comes back
+    in National Insurance: a higher upper earnings limit would have charged 8% instead of 2% on more of your pay.</p>
+  <div class="chart" id="freezeChart"></div>
+  <p class="source">Source: the uk-tax-lean model, 2026-27, both sides; each point is a pay level worked out twice.</p>
+</section>
 
-  <section class="panel scope">
-    <h2>What this covers, and what it doesn't</h2>
-    <p>The model covers income tax (UK and Scottish rates), employee National Insurance,
-      the High Income Child Benefit Charge, Child Benefit, Universal Credit, Tax-Free Childcare and
-      funded childcare hours for 2026-27 (or for the figures you enter), and more than this page asks for (see the repository README).</p>
+<section class="block method" id="method" aria-labelledby="method-title">
+  <h2 id="method-title">How this was worked out</h2>
+  <div class="prose">
+    <p>Since April 2021 the personal allowance has been £12,570, and higher rate tax has started at £50,270 of pay.
+      Parliament froze these thresholds in the Finance Acts of 2021, 2023 and 2026, which keep them at these figures
+      up to 2030-31. Without that, the law would have raised them every April by the rise in the consumer prices
+      index (CPI) over the year to the previous September (Income Tax Act 2007, sections 21 and 57).</p>
+    <p>This page works out your 2026-27 income tax and employee National Insurance twice, with the same model:
+      once with the thresholds as they are, and once with each frozen threshold raised by CPI every year since it
+      was frozen. The difference is the figure above.</p>
+  </div>
+
+  <h3 class="table-title" id="halves-title">2026-27: as it is, and had the thresholds risen</h3>
+  <dl class="halves" id="halves" aria-labelledby="halves-title"></dl>
+
+  <h3 class="table-title" id="uprate-caption">The thresholds, frozen and had they risen with CPI</h3>
+  <p class="help scroll-hint">The table scrolls sideways.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="uprate-caption">
+    <table class="uprate" id="uprate" aria-labelledby="uprate-caption">
+      <thead></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="prose small">
+    <h3>The details</h3>
     <ul>
-      <li>Out of scope on this page: other benefits the model has (PIP, Carer's Allowance, Pension Credit,
-        Housing Benefit, Council Tax Reduction…), self-employment, property income, capital gains, Stamp Duty.</li>
-      <li>Not in the model: every tax year other than 2026-27, and the items under "Out of scope" in the
-        README. The model grows faster than this page: the README is the full list of what it covers.</li>
-      <li>Childcare support follows England's rules wherever you live. Universal Credit here is a single
-        claimant or a couple where the partner has no pay, with pay as the only income.</li>
-      <li>Take-home counts the larger of Universal Credit and Tax-Free Childcare (they cannot be had together),
-        plus funded hours at their value.</li>
-      <li>This is a prototype for trying the compiled model. It is not advice.</li>
+      <li><strong>Inflation:</strong> the September 12-month CPI rate, ONS series
+        <a href="https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23">D7G7</a>, as the
+        statute uses: September 2021 3.1%, 2022 10.1%, 2023 6.7%, 2024 1.7%, 2025 3.8% (published 18 November 2026).
+        The matching index, <a href="https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23">D7BT</a>
+        (2015 = 100), was 112.4, 123.8, 132.0, 134.2 and 139.3 in those Septembers.</li>
+      <li><strong>Rounding:</strong> as the statute says for each: the personal allowance up to the next £10
+        (section 57(3)), the basic rate limit up to the next £100 (section 21(3)). National Insurance thresholds have
+        no statutory uprating rule; here they are rounded to the nearest £1, and the monthly and weekly figures to the
+        nearest £1 of a twelfth and a fifty-second, which gives this year’s actual £1,048 and £242, £4,189 and £967.</li>
+      <li><strong>Which thresholds:</strong> the personal allowance and the basic rate limit (frozen since 2021-22);
+        the higher rate limit, which the law works out as twice the allowance plus £100,000 (section 10(5A)), so it
+        moves with the allowance; the National Insurance upper earnings limit (£50,270 since 2021-22); and the primary
+        threshold, £12,570 since July 2022 and frozen since, so raised from 2023-24 only.</li>
+      <li><strong>Left as they are:</strong> every rate; the £100,000 income at which the allowance starts to taper,
+        which has never been raised with inflation; Scotland’s own bands, which the Scottish Parliament sets
+        (in Scotland only the UK personal allowance and National Insurance change); the High Income Child Benefit
+        Charge, the savings and dividend allowances, and benefits.</li>
+      <li><strong>Not counted:</strong> what else might have changed had the thresholds risen, such as other tax
+        rates or public spending. This is the difference to your own income tax and National Insurance only.</li>
     </ul>
-  </section>
+    <p>The figures and rules are in <a href="https://github.com/devitltduk/uk-tax-lean/blob/main/UkTax/Freeze.lean">UkTax/Freeze.lean</a>,
+      with cases worked by hand at £30,000, £50,000, £80,000, £110,000 and £140,000 of pay in
+      <a href="https://github.com/devitltduk/uk-tax-lean/blob/main/tests/golden.json">tests/golden.json</a>.</p>
+  </div>
+</section>
+
+<section class="block" id="takehome" aria-labelledby="th-title">
+  <h2 id="th-title">Your take-home pay</h2>
+  <div class="th-grid" aria-live="polite">
+    <div>
+      <p class="th-figure"><span id="net">–</span> <span class="per">a year</span></p>
+      <p class="intro" id="netMonthly"></p>
+    </div>
+    <table class="breakdown" id="breakdown"><caption class="vh">Take-home, line by line</caption><tbody></tbody></table>
+  </div>
+  <p class="error" id="error" hidden></p>
+  <p class="source">Source: the uk-tax-lean model with the 2026-27 figures<span id="ownNote" hidden>, or your own figures from “Try your own figures” below</span>.
+    Includes Child Benefit, Universal Credit and childcare help where they apply.</p>
+</section>
+
+<section class="block" id="cliffs" aria-labelledby="cliffs-title">
+  <h2 id="cliffs-title">Where a pay rise leaves you worse off</h2>
+  <p class="intro">Take-home against pay for your situation. A marked point is a cliff: a penny more pay and you
+    take home less. Shaded ranges are long runs of small steps down.</p>
+  <div class="chart" id="chart"></div>
+  <p class="intro" id="cliffNote"></p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Cliffs">
+    <table class="cliffs" id="cliffsTable">
+      <thead><tr><th scope="col">When pay passes</th><th scope="col">What happens</th><th scope="col">Take-home falls by</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="source">Source: the uk-tax-lean model’s cliff map; where it says so, every cliff is proved to be listed.</p>
+</section>
+
+<section class="block" id="own" aria-labelledby="own-title">
+  <h2 id="own-title">Try your own figures</h2>
+  <details class="advanced">
+    <summary>Advanced: change the rates and thresholds</summary>
+    <div class="prose small">
+      <p>Change any rate or threshold and the take-home and pay-rise sections are worked out again with yours.
+        Only figures can change, not the rules. The freeze figure at the top always compares the actual 2026-27
+        figures with them risen by CPI.</p>
+    </div>
+    <div class="adv-actions">
+      <button type="button" class="act ghost" id="loadUprated">Load the CPI-risen thresholds</button>
+      <button type="button" class="act ghost" id="resetParams">Reset to 2026-27</button>
+    </div>
+    <div id="paramFields" class="params"></div>
+    <div class="check-status" id="paramsStatus" role="status"></div>
+  </details>
+</section>
+
+</form>
+
+<section class="block about" id="about" aria-labelledby="about-title">
+  <h2 id="about-title">About this calculator</h2>
+  <div class="prose small">
+    <p><strong>It’s a prototype, not advice.</strong> It covers one person’s 2026-27 income tax, National Insurance,
+      the High Income Child Benefit Charge, Child Benefit, Universal Credit and childcare help. Every figure is worked
+      out in your browser; nothing you type leaves this page.</p>
+    <p><strong>What’s behind it.</strong> The rules are written in Lean, a language for mathematical proofs, and
+      compiled to run here. Proofs check properties of those rules, for example that income tax never goes down when
+      income goes up, and that the list of pay-rise cliffs is complete. A proof can’t show the rules match the law:
+      that is checked by hundreds of cases worked out by hand from GOV.UK and the legislation, and by comparing
+      thousands of households with PolicyEngine UK, an open-source model of the UK tax and benefit system.</p>
+    <p><strong>What it leaves out.</strong> Other benefits the model has (Personal Independence Payment, Carer’s
+      Allowance, Pension Credit, Housing Benefit, Council Tax Reduction), self-employment, property income, capital
+      gains, and every tax year but 2026-27. Childcare help follows England’s rules wherever you live. Universal Credit
+      here is for one person, or a couple where the partner has no pay.</p>
+    <p>Code, sources and the full list of what’s covered:
+      <a href="https://github.com/devitltduk/uk-tax-lean">github.com/devitltduk/uk-tax-lean</a>.</p>
+  </div>
+  <div class="selfcheck">
+    <button type="button" class="act ghost" id="golden">Run the hand-worked cases here</button>
+    <p id="goldenResult" role="status"></p>
+    <p class="help" id="timing"></p>
+  </div>
+</section>
 </main>
 
 <script type="module" src="app.js"></script>
