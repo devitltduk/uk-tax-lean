@@ -286,6 +286,12 @@ otherwise each broken condition, e.g. `{"condition": "higher_rate", "message":
 "the higher rate (35%) is below the basic rate (40%)"}`. Everything is computed
 with the figures either way.
 
+`"params": "cpi_uprated"` is the 2026-27 set with the frozen thresholds (the
+personal allowance, the basic rate limit, the Class 1 primary threshold and upper
+earnings limit) risen with September CPI every year since they were frozen
+(`UkTax/Freeze.lean`, `TaxParams.cpiUprated`). The output adds `params_uprating`
+too: each threshold, the rounding, and each year's CPI rate and figure.
+
 `cliff_map`: `{"max_pay_pence": 15000000, "whole_band": false}` (both optional)
 adds the cliff map for this household with pay varying from 0 to `max_pay_pence`
 (`UkTax/CliffMap.lean`): `drops`, every one-off penny `pay_pence` at which a penny
@@ -382,6 +388,8 @@ structure Case where
   csp : Option (Nat × Nat) := none
   /-- A parameter set was given (`params`): echo it and check it. -/
   paramsGiven : Bool := false
+  /-- The parameter set is `"cpi_uprated"`: also show how it was worked out. -/
+  cpiUprated : Bool := false
   /-- The Marriage Allowance transfer was asked for (before the rate test). -/
   maTransferAsked : Bool := false
   /-- The cliff map: pay up to which to map, and whether to evaluate the whole
@@ -458,6 +466,21 @@ def paramsJson (P : TaxParams) : Json :=
 /-- The figures worked out from a parameter set rather than set in it. -/
 def paramsDerivedJson (P : TaxParams) : Json :=
   Json.mkObj [("higher_rate_limit_pence", toJson P.hrl)]
+
+/-- How `"cpi_uprated"` was worked out: each frozen threshold's upratings. -/
+def upratingJson : Json :=
+  let yr (y : Nat) : String := s!"{y}-{(y + 1) % 100}"
+  Json.mkObj [
+    ("cpi_series", toJson "ONS D7G7, CPI annual rate, all items, September"),
+    ("cpi_source", toJson "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23"),
+    ("thresholds", Json.arr (frozenThresholds.map fun f => Json.mkObj [
+      ("field", toJson f.field),
+      ("rounding", toJson f.rounding),
+      ("frozen_from_tax_year", toJson (yr f.fromYear)),
+      ("frozen_pence", toJson f.amount),
+      ("steps", Json.arr ((uprateSteps f.round f.fromYear f.amount).map fun (t, sep, r, v) =>
+        Json.mkObj [("tax_year", toJson (yr t)), ("cpi_september", toJson sep),
+          ("cpi_rate_tenths_percent", toJson r), ("value_pence", toJson v)]).toArray)]).toArray)]
 
 def violationJson (v : Violation) : Json :=
   Json.mkObj [("condition", toJson v.condition), ("message", toJson v.message)]
@@ -632,6 +655,7 @@ def parseCase (j : Json) : Except String Case := do
   let income : Income :=
     { income with nonSavings := income.nonSavings - netPay + profits }
   let params ← match (j.getObjVal? "params").toOption with
+    | some (.str "cpi_uprated") => pure TaxParams.cpiUprated
     | some pj => parseParams pj
     | none => pure {}
   let cliffMap ← match (j.getObjVal? "cliff_map").toOption with
@@ -1034,6 +1058,7 @@ def parseCase (j : Json) : Except String Case := do
   let res : Case := {
     income := income, regime := income.settle rg, employment := employment - netPay,
     paramsGiven := (j.getObjVal? "params").toOption.isSome, maTransferAsked := maTransfer,
+    cpiUprated := (j.getObjVal? "params").toOption == some (.str "cpi_uprated"),
     cliffMap := cliffMap,
     period := period, childBenefit := cb, claims := claims,
     tradeProfit := tradeProfit tr te, propertyProfit := propertyProfit shared pr pe rr re,
@@ -1370,6 +1395,7 @@ def result (c : Case) : Json :=
          ("params_derived", paramsDerivedJson P),
          ("params_check", Json.mkObj [("ok", toJson (decide (violations P = []))),
            ("violations", Json.arr ((violations P).map violationJson).toArray)])]
+        ++ (if c.cpiUprated then [("params_uprating", upratingJson)] else [])
       else [])
     ++ (match c.cliffMap with
       | some (maxPay, whole) =>
