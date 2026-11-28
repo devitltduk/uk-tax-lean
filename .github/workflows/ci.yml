@@ -79,6 +79,10 @@ jobs:
         run: wasm/build.sh
       - name: Wasm and native give identical JSON
         run: node wasm/equivalence.mjs --random 1000
+      # The web page's own logic: the address round-trips a reform, and each
+      # example household gives the native binary's answer and hand-worked figures.
+      - name: Web page tests
+        run: node --test web/*.test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: uktax-wasm

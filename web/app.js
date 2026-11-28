@@ -1,63 +1,39 @@
 import { loadModel, BUILTIN_PARAMS, CPI_UPRATED, ModelError } from "./model.js";
+import {
+  money, AGES, ENGLISH_CTR_COUNCILS, DEFAULTS, withDefaults, yearlyPay as payOf, buildInput, summarise, cliffGaps,
+  FIELDS, EDITABLE, reformParams, encodeQuery, decodeQuery,
+} from "./state.js";
+import { HOUSEHOLDS } from "./households.js";
 
 const $ = (id) => document.getElementById(id);
 const form = $("form");
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const gbp0 = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
 const int0 = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
-// Pounds typed with or without commas, a £ sign or spaces, as pence.
-const money = (s) => {
-  const v = Number(String(s ?? "").replace(/[£,\s]/g, ""));
-  return Number.isFinite(v) && v >= 0 ? Math.round(v * 100) : null;
-};
-const pence = (s) => money(s) ?? 0;
 // Exact model amounts as pounds: 1/10 000 pence and millionths of a penny.
 const fromTenThousandths = (x) => x / 1e6;
 const fromMillionths = (x) => x / 1e8;
-const AGES = [["under_2", "under 2"], ["2", "2"], ["3_4", "3 or 4"], ["school", "5 or over"]];
+// A change in pounds, signed, to the nearest pound: "+£186", "−£40", "£0".
+const signed0 = (v) => (Math.round(v) === 0 ? "£0" : (v < 0 ? "−" : "+") + gbp0.format(Math.abs(Math.round(v))));
+const signed2 = (v) => (Math.abs(v) < 0.005 ? "£0.00" : (v < 0 ? "−" : "+") + gbp.format(Math.abs(v)));
 
 let model;
 
-// --- the figures editor (advanced) ----------------------------------------------
+// --- the figures editor -------------------------------------------------------------
 
-// The main figures, as the model's `params` fields. "£" fields are pence shown as
-// pounds, "%" fields basis points shown as per cent, "pc" whole per cent. `also`
-// lists fields set to the same value (savings income is taxed at the main rates).
-// A "derived" row is not editable: the model works it out from other figures.
-const FIELDS = [
-  ["Income tax"],
-  ["personal_allowance_pence", "Personal allowance", "£"],
-  ["personal_allowance_income_limit_pence", "Allowance starts to taper at (income)", "£"],
-  ["basic_rate_limit_pence", "Basic rate limit (above the allowance)", "£"],
-  ["higher_rate_limit_pence", "Higher rate limit", "derived"],
-  ["basic_rate_bp", "Basic rate", "%", ["savings_basic_rate_bp"]],
-  ["higher_rate_bp", "Higher rate", "%", ["savings_higher_rate_bp"]],
-  ["additional_rate_bp", "Additional rate", "%", ["savings_additional_rate_bp"]],
-  ["Dividends"],
-  ["dividend_allowance_pence", "Dividend allowance", "£"],
-  ["dividend_ordinary_rate_bp", "Ordinary rate", "%"],
-  ["dividend_upper_rate_bp", "Upper rate", "%"],
-  ["dividend_additional_rate_bp", "Additional rate", "%"],
-  ["National Insurance (employee)"],
-  ["nic_primary_threshold_annual_pence", "Primary threshold, a year", "£"],
-  ["nic_primary_threshold_monthly_pence", "Primary threshold, a month", "£"],
-  ["nic_primary_threshold_weekly_pence", "Primary threshold, a week", "£"],
-  ["nic_upper_earnings_limit_annual_pence", "Upper earnings limit, a year", "£"],
-  ["nic_upper_earnings_limit_monthly_pence", "Upper earnings limit, a month", "£"],
-  ["nic_upper_earnings_limit_weekly_pence", "Upper earnings limit, a week", "£"],
-  ["nic_main_rate_bp", "Main rate", "%"],
-  ["nic_additional_rate_bp", "Additional rate", "%"],
-  ["Child Benefit charge, childcare and Universal Credit"],
-  ["hicbc_threshold_pence", "Child Benefit charge starts at", "£"],
-  ["hicbc_step_pence", "Income for each 1% of the charge", "£"],
-  ["childcare_income_limit_pence", "Childcare help income limit", "£"],
-  ["uc_taper_percent", "Universal Credit taper", "pc"],
-];
 const shown = (unit, v) => (unit === "pc" ? v : v / 100);
 const stored = (unit, x) => Math.max(0, Math.round(Number(String(x || 0).replace(/[£,%\s]/g, "")) * (unit === "pc" ? 1 : 100)) || 0);
+const unitOf = Object.fromEntries(EDITABLE.map(([k, , u]) => [k, u]));
+const labelOf = Object.fromEntries(EDITABLE.map(([k, l]) => [k, l]));
+// A figure as a person reads it: £ with pence only when there are any, or a rate.
+const figureText = (key, v) => unitOf[key] === "£" ? (v % 100 ? gbp.format(v / 100) : gbp0.format(v / 100))
+  : unitOf[key] === "pc" ? `${v}%` : `${int0.format(v / 100)}${v % 100 ? `.${String(v % 100).padStart(2, "0").replace(/0$/, "")}` : ""}%`;
 
 function buildEditor() {
   const box = $("paramFields");
+  const derived = document.createElement("p");
+  derived.className = "derived";
+  derived.id = "d_higher_rate_limit_pence";
   for (const [key, label, unit] of FIELDS) {
     if (!label) {
       const h = document.createElement("h3");
@@ -65,13 +41,7 @@ function buildEditor() {
       box.append(h);
       continue;
     }
-    if (unit === "derived") {
-      const p = document.createElement("p");
-      p.className = "derived";
-      p.id = `d_${key}`;
-      box.append(p);
-      continue;
-    }
+    if (unit === "derived") { box.append(derived); continue; }
     const l = document.createElement("label");
     l.dataset.key = key;
     l.textContent = `${label} (${unit === "£" ? "£" : "%"})`;
@@ -81,26 +51,32 @@ function buildEditor() {
     l.append(input);
     box.append(l);
   }
-  const setAll = (src) => {
-    for (const [key, label, unit] of FIELDS) if (label && unit !== "derived") form[`p_${key}`].value = shown(unit, src[key]);
-    update();
-  };
-  $("resetParams").addEventListener("click", () => setAll(model.defaults));
-  $("loadUprated").addEventListener("click", () => setAll(model.uprated.params));
+  $("resetParams").addEventListener("click", () => setReform({}));
+  $("loadUprated").addEventListener("click", () => {
+    const r = {};
+    for (const [key] of EDITABLE) if (model.uprated.params[key] !== model.defaults[key]) r[key] = model.uprated.params[key];
+    setReform(r, true);
+  });
+  $("presetPa").addEventListener("click", () =>
+    setReform({ personal_allowance_pence: model.defaults.personal_allowance_pence + 100_000 }, true));
 }
 
-// The figures that differ from the built-in ones, or null if none do.
-function editedParams() {
+// Put a reform in the editor (figures not in it back to 2026-27).
+function setReform(reform, open = false) {
+  for (const [key, , unit] of EDITABLE) form[`p_${key}`].value = shown(unit, reform[key] ?? model.defaults[key]);
+  if (open) $("editor").open = true;
+  update();
+}
+
+// The figures that differ from the built-in ones (the main field of each).
+function editedReform() {
   const out = {};
-  for (const [key, label, unit, also = []] of FIELDS) {
-    if (!label || unit === "derived") continue;
+  for (const [key, , unit] of EDITABLE) {
     const v = stored(unit, form[`p_${key}`].value);
     form[`p_${key}`].parentElement.classList.toggle("changed", v !== model.defaults[key]);
-    if (v === model.defaults[key]) continue;
-    out[key] = v;
-    for (const k of also) out[k] = v;
+    if (v !== model.defaults[key]) out[key] = v;
   }
-  return Object.keys(out).length ? out : BUILTIN_PARAMS;
+  return out;
 }
 
 // The higher rate limit is not a figure of its own: ITA 2007 s10(5A) makes it twice
@@ -126,12 +102,12 @@ function showCheck(r, params) {
   }
   const chk = r.params_check;
   if (chk.ok) {
-    el.textContent = "The guarantees hold for your figures: income tax never falls as income rises, and every pay-rise trap is listed.";
+    el.textContent = "The guarantees hold for your figures: income tax never falls as income rises, and every pay-rise cliff is listed.";
     el.className = "check-status ok";
     return;
   }
   el.className = "check-status error";
-  el.append("The guarantees don’t hold for these figures:");
+  el.append("The guarantees don’t hold for these figures, so the cliff lists with them aren’t proved complete:");
   const ul = document.createElement("ul");
   for (const v of chk.violations) {
     const li = document.createElement("li");
@@ -141,14 +117,15 @@ function showCheck(r, params) {
   el.append(ul);
 }
 
-// --- form -> model input ------------------------------------------------------
+// --- the form as a state, and back ------------------------------------------------------
 
 function childCount() {
   return Math.min(6, Math.max(0, Math.floor(Number(form.children.value) || 0)));
 }
 
-function kidRows() {
-  const n = childCount();
+function kidRows(kids) {
+  const n = kids ? kids.length : childCount();
+  if (kids) form.children.value = n;
   const box = $("kids");
   while (box.children.length < n) {
     const i = box.children.length + 1;
@@ -160,83 +137,60 @@ function kidRows() {
     box.append(row);
   }
   while (box.children.length > n) box.lastElementChild.remove();
+  if (kids) [...box.children].forEach((row, i) => {
+    row.querySelector('[data-k="age"]').value = kids[i].age;
+    row.querySelector('[data-k="cost"]').value = kids[i].cost;
+  });
   $("kids-help").hidden = n === 0;
   return [...box.children].map((row) => ({
     age: row.querySelector('[data-k="age"]').value,
-    cost: pence(row.querySelector('[data-k="cost"]').value),
+    cost: row.querySelector('[data-k="cost"]').value,
   }));
 }
 
-function yearlyPay() {
-  const p = money(form.pay.value);
-  form.pay.setAttribute("aria-invalid", p == null ? "true" : "false");
-  const v = p ?? 0;
-  return form.per.value === "month" ? v * 12 : v;
+const STATE_KEYS = Object.keys(DEFAULTS).filter((k) => k !== "kids");
+
+function readState() {
+  const st = { kids: kidRows() };
+  for (const k of STATE_KEYS) {
+    const el = form.elements[k];
+    st[k] = el instanceof RadioNodeList ? el.value : el.type === "checkbox" ? el.checked : el.value;
+  }
+  return st;
+}
+
+function applyState(partial) {
+  const st = withDefaults(partial);
+  for (const k of STATE_KEYS) {
+    const el = form.elements[k];
+    if (el instanceof RadioNodeList) el.value = st[k];
+    else if (el.type === "checkbox") el.checked = st[k];
+    else el.value = st[k];
+  }
+  kidRows(st.kids);
+  // Open each "more about you" section that now holds something other than its default.
+  for (const d of form.querySelectorAll("details.more")) {
+    d.open = [...d.querySelectorAll("[name]")].some((el) => el.name in partial && partial[el.name] !== DEFAULTS[el.name])
+      || (d.id === "more" && st.kids.length > 0);
+  }
 }
 
 function situation() {
-  for (const el of form.querySelectorAll(".dep")) el.hidden = !form[el.dataset.dep].checked;
-  const kids = kidRows();
-  const pay = yearlyPay();
+  for (const el of form.querySelectorAll(".dep")) el.hidden = !form.elements[el.dataset.dep].checked;
+  const st = readState();
+  const pay = payOf(st);
+  form.pay.setAttribute("aria-invalid", money(st.pay) == null ? "true" : "false");
   const help = $("pay-help");
-  if (money(form.pay.value) == null) help.textContent = "Type an amount in pounds, like 30,000.";
-  else if (form.per.value === "month") help.textContent = `${gbp0.format(money(form.pay.value) / 100)} a month × 12 = ${gbp0.format(pay / 100)} a year.`;
+  if (money(st.pay) == null) help.textContent = "Type an amount in pounds, like 30,000.";
+  else if (st.per === "month") help.textContent = `${gbp0.format(money(st.pay) / 100)} a month × 12 = ${gbp0.format(pay / 100)} a year.`;
   else help.textContent = "";
   help.hidden = !help.textContent;
-  return {
-    pay,
-    params: editedParams(),
-    input(p) {
-      const c = {
-        non_savings_pence: p,
-        employment_pence: p,
-        savings_pence: pence(form.savings.value),
-        dividends_pence: pence(form.dividends.value),
-        country: form.country.value,
-        nic_earnings_period: form.period.value,
-        child_benefit_children: kids.length,
-      };
-      const pension = pence(form.pension.value);
-      if (pension) c.pension_relief_at_source_gross_pence = pension;
-      const costs = kids.filter((k) => k.cost > 0).map((k) => k.cost);
-      if (costs.length) c.childcare_costs_pence = costs;
-      const young = kids.filter((k) => k.age !== "school").map((k) => ({ age: k.age }));
-      if (young.length) c.funded_children = young;
-      if (form.partner.checked) {
-        const pp = pence(form.partnerPay.value);
-        c.partner = { pay_pence: pp, adjusted_net_income_pence: pp };
-      }
-      if (form.uc.checked) {
-        c.uc = { couple: form.ucCouple.checked, children: kids.length };
-        const rent = pence(form.rent.value);
-        if (rent) c.uc.rent_monthly_pence = rent;
-      }
-      if (form.ma.value) c.marriage_allowance = form.ma.value;
-      return c;
-    },
-  };
+  const reform = editedReform();
+  return { st, pay, reform, params: reformParams(reform), input: (p) => buildInput(st, p) };
 }
 
-// The visitor's core inputs live in the address, so a shared link gives the same figure.
-const URL_KEYS = ["pay", "per", "country", "children", "period"];
-function readUrl() {
-  const q = new URLSearchParams(location.search);
-  if (q.has("pay") && money(q.get("pay")) != null) form.pay.value = int0.format(money(q.get("pay")) / 100);
-  if (q.get("per") === "month" || q.get("per") === "year") form.per.value = q.get("per");
-  for (const k of ["country", "period"]) {
-    if (q.has(k) && [...form[k].options].some((o) => o.value === q.get(k))) form[k].value = q.get(k);
-  }
-  if (q.has("children")) form.children.value = Math.min(6, Math.max(0, parseInt(q.get("children"), 10) || 0));
-}
-function shareUrl() {
-  const q = new URLSearchParams();
-  q.set("pay", String((money(form.pay.value) ?? 0) / 100));
-  if (form.per.value !== "year") q.set("per", form.per.value);
-  if (form.country.value !== "england") q.set("country", form.country.value);
-  if (childCount()) q.set("children", String(childCount()));
-  if (form.period.value !== "monthly") q.set("period", form.period.value);
-  return `${location.origin}${location.pathname}?${q}`;
-}
+// The core inputs and the reform live in the address, so a shared link gives the same figures.
+const shareUrl = (s) => `${location.origin}${location.pathname}?${encodeQuery(s.st, s.reform)}`;
 
 // --- the freeze ------------------------------------------------------------------
 
@@ -255,6 +209,7 @@ function freezeAt(inputs) {
 }
 
 let lastFreeze = null;
+let lastSituation = null;
 const signed = (v, more, less) => (Math.abs(v) < 0.005 ? `no change in ${more.split(" ").slice(1).join(" ")}` : `${gbp.format(Math.abs(v))} ${v > 0 ? more : less}`);
 
 function showFreeze(s) {
@@ -308,11 +263,10 @@ function shareText() {
   const month = total > 0 ? ` That’s about ${gbp0.format(f.total / 12)} a month.` : "";
   return `${head}: ${parts} on ${gbp0.format(f.pay)} pay, compared with the thresholds having risen with inflation since they were frozen.${month} ` +
     `Source: 2026-27 income tax and National Insurance worked out by the uk-tax-lean model, with the thresholds frozen since 2021-22 ` +
-    `and with them risen each year by September CPI (ONS series D7G7). ${shareUrl()}`;
+    `and with them risen each year by September CPI (ONS series D7G7). ${shareUrl(lastSituation)}`;
 }
 
-async function copyShare() {
-  const text = shareText();
+async function copyText(text, el, done) {
   let ok = false;
   try {
     await navigator.clipboard.writeText(text);
@@ -328,8 +282,10 @@ async function copyShare() {
     try { ok = document.execCommand("copy"); } catch { ok = false; }
     ta.remove();
   }
-  $("copied").textContent = ok ? "Copied, with a link to your figure. Paste it anywhere." : `Couldn’t copy. Here it is to copy yourself: ${text}`;
+  el.textContent = ok ? done : `Couldn’t copy. Here it is to copy yourself: ${text}`;
 }
+
+const copyShare = () => copyText(shareText(), $("copied"), "Copied, with a link to your figure. Paste it anywhere.");
 
 // --- charts ----------------------------------------------------------------------
 
@@ -555,7 +511,9 @@ function buildMethod() {
 
 // --- take-home --------------------------------------------------------------------
 
-const takeHome = (r) => (r.net_income_millionths_pence == null ? null : fromMillionths(r.net_income_millionths_pence));
+// Take-home for one model result: the model's own net-income figure where it covers
+// everything, otherwise the lines added up on this page (summarise, state.js).
+const summaryOf = (s, input, r) => summarise(input, r, s.st);
 
 function showResult(s) {
   const input = s.input(s.pay);
@@ -563,78 +521,82 @@ function showResult(s) {
   const r = model.calculate(input, s.params);
   const ms = performance.now() - t0;
   showCheck(r, s.params);
-  const net = takeHome(r);
-  $("net").textContent = net == null ? "n/a" : gbp0.format(net);
+  const sm = summaryOf(s, input, r);
+  $("net").textContent = gbp0.format(sm.takeHome);
   // Not a model output: the year divided by 12 here, and labelled so.
-  $("netMonthly").textContent = net == null ? "" : `About ${gbp0.format(net / 12)} a month (the year divided by 12).`;
-
-  const ucCounted = r.uc_millionths_pence >= r.tfc_millionths_pence;
-  const rows = [
-    ["Pay", input.employment_pence / 100],
-    ["Savings interest", input.savings_pence / 100],
-    ["Dividends", input.dividends_pence / 100],
-    ["Income tax", -fromTenThousandths(r.tax_exact_ten_thousandths_pence)],
-    ["National Insurance", -fromTenThousandths(r.nic_exact_ten_thousandths_pence)],
-    ["High Income Child Benefit Charge", -r.hicbc_pence / 100],
-    ["Child Benefit", r.child_benefit_pence / 100],
-    ["Universal Credit", fromMillionths(r.uc_millionths_pence), !ucCounted && r.uc_millionths_pence > 0],
-    ["Tax-Free Childcare top-up", fromMillionths(r.tfc_millionths_pence), ucCounted && r.tfc_millionths_pence > 0],
-    ["Funded childcare hours (their value)", fromMillionths(r.funded_hours_millionths_pence)],
-  ];
+  $("netMonthly").textContent = `About ${gbp0.format(sm.takeHome / 12)} a month (the year divided by 12).`;
   const body = $("breakdown").tBodies[0];
   body.replaceChildren();
-  for (const [label, v, notCounted] of rows) {
-    if (v === 0 && !["Pay", "Income tax", "National Insurance"].includes(label)) continue;
+  for (const l of sm.lines) {
+    if (Math.abs(l.amount) < 0.005 && !["pay", "tax", "nic"].includes(l.key)) continue;
     const tr = body.insertRow();
-    tr.insertCell().textContent = label + (notCounted ? " (not counted: you get the larger of this and the other)" : "");
-    tr.insertCell().textContent = (v < 0 ? "− " : "") + gbp.format(Math.abs(v));
-    if (notCounted) tr.className = "muted";
+    tr.insertCell().textContent = l.label + (l.note ? ` (${l.note})` : "") + (l.derived ? " (worked out on this page from the model’s net income)" : "");
+    tr.insertCell().textContent = (l.amount < 0 ? "− " : "") + gbp.format(Math.abs(l.amount));
+    if (!l.counted) tr.className = "muted";
   }
   const tr = body.insertRow();
   tr.className = "total";
-  tr.insertCell().textContent = "Take-home";
-  tr.insertCell().textContent = net == null ? "n/a" : gbp.format(net);
-  return { r, ms };
+  tr.insertCell().textContent = sm.fromModel ? "Take-home" : "Take-home (added up on this page)";
+  tr.insertCell().textContent = gbp.format(sm.takeHome);
+  $("thHow").textContent = sm.fromModel
+    ? "The take-home is the model’s own net-income figure; the lines add up to it."
+    : sm.modelNet != null
+      ? `The model’s own net-income figure, ${gbp.format(sm.modelNet)}, leaves out ${sm.extras.map((l) => l.label.replace(/ \(.*\)$/, "")).join(", ")}; the take-home adds ${sm.extras.length > 1 ? "them" : "it"} on this page.`
+      : "With income other than pay, the model gives no single net-income figure, so the take-home is its lines added up on this page.";
+  const notes = $("notes");
+  notes.replaceChildren(...sm.notes.map((t) => { const li = document.createElement("li"); li.textContent = t; return li; }));
+  notes.hidden = !sm.notes.length;
+  return { r, ms, sm };
 }
 
 // --- the cliff map ------------------------------------------------------------------
 
 const POINTS = 400;
 
+// The cliffs and runs of small steps in a cliff map, with take-home just after each.
+function cliffsOf(cm, s, params) {
+  const cliffs = [], bands = [];
+  if (!cm) return { cliffs, bands };
+  const one = cm.drops.filter((d) => d.kind !== "hicbc");
+  const inputs = one.map((d) => s.input(d.pay_pence + 1));
+  const after = inputs.length ? model.calculate(inputs, params).map((r, i) => summaryOf(s, inputs[i], r).takeHome) : [];
+  one.forEach((d, i) => cliffs.push({ pay: (d.pay_pence + 1) / 100, net: after[i], drop: fromMillionths(d.drop_millionths_pence), kind: d.kind }));
+  const hicbc = cm.drops.filter((d) => d.kind === "hicbc");
+  if (hicbc.length) {
+    const sizes = hicbc.map((d) => fromMillionths(d.drop_millionths_pence));
+    bands.push({ kind: "hicbc", from: (hicbc[0].pay_pence + 1) / 100, to: (hicbc.at(-1).pay_pence + 1) / 100,
+      count: hicbc.length, min: Math.min(...sizes), max: Math.max(...sizes) });
+  }
+  const b = cm.personal_allowance_band;
+  if (b) {
+    const sizes = [b.first_drop_millionths_pence, b.last_drop_millionths_pence].map(fromMillionths);
+    bands.push({ kind: "personal_allowance", from: (b.first_pay_pence + 1) / 100, to: (b.last_pay_pence + 1) / 100,
+      count: b.count, min: Math.min(...sizes), max: Math.max(...sizes) });
+  }
+  return { cliffs, bands };
+}
+
+const maxPayFor = (s) => Math.max(15_000_000, Math.ceil((s.pay * 1.3) / 1_000_000) * 1_000_000);
+const cliffMapFor = (s, params) => model.calculate({ ...s.input(0), cliff_map: { max_pay_pence: maxPayFor(s) } }, params).cliff_map;
+
 function sweep(s) {
-  const maxPay = Math.max(15_000_000, Math.ceil((s.pay * 1.3) / 1_000_000) * 1_000_000);
+  const maxPay = maxPayFor(s);
   const step = Math.round(maxPay / POINTS);
   const pays = Array.from({ length: POINTS + 1 }, (_, i) => i * step);
   const t0 = performance.now();
-  const out = model.calculate(pays.map((g) => s.input(g)), s.params);
+  const inputs = pays.map((g) => s.input(g));
+  const out = model.calculate(inputs, s.params);
   const ms = performance.now() - t0;
-  const nets = out.map(takeHome);
+  const sums = out.map((r, i) => summaryOf(s, inputs[i], r));
+  const nets = sums.map((x) => x.takeHome);
   // Where take-home falls, from the model's cliff map: every penny the cliff
   // theorem allows is evaluated (the personal allowance band at its two ends), and
   // `cliffMap_complete` proves nothing is missed when the guarantees hold.
   const t1 = performance.now();
-  const cm = model.calculate({ ...s.input(0), cliff_map: { max_pay_pence: maxPay } }, s.params).cliff_map;
-  const cliffs = [];
-  const bands = [];
-  if (cm) {
-    const one = cm.drops.filter((d) => d.kind !== "hicbc");
-    const after = one.length ? model.calculate(one.map((d) => s.input(d.pay_pence + 1)), s.params).map(takeHome) : [];
-    one.forEach((d, i) => cliffs.push({ pay: (d.pay_pence + 1) / 100, net: after[i], drop: fromMillionths(d.drop_millionths_pence), kind: d.kind }));
-    const hicbc = cm.drops.filter((d) => d.kind === "hicbc");
-    if (hicbc.length) {
-      const sizes = hicbc.map((d) => fromMillionths(d.drop_millionths_pence));
-      bands.push({ kind: "hicbc", from: (hicbc[0].pay_pence + 1) / 100, to: (hicbc.at(-1).pay_pence + 1) / 100,
-        count: hicbc.length, min: Math.min(...sizes), max: Math.max(...sizes) });
-    }
-    const b = cm.personal_allowance_band;
-    if (b) {
-      const sizes = [b.first_drop_millionths_pence, b.last_drop_millionths_pence].map(fromMillionths);
-      bands.push({ kind: "personal_allowance", from: (b.first_pay_pence + 1) / 100, to: (b.last_pay_pence + 1) / 100,
-        count: b.count, min: Math.min(...sizes), max: Math.max(...sizes) });
-    }
-  }
+  const cm = cliffMapFor(s, s.params);
+  const { cliffs, bands } = cliffsOf(cm, s, s.params);
   const cmMs = performance.now() - t1;
-  return { pays: pays.map((g) => g / 100), nets, cliffs, bands, cm, ms, cmMs };
+  return { pays: pays.map((g) => g / 100), nets, cliffs, bands, cm, ms, cmMs, gaps: cliffGaps(sums[Math.round((s.pay / maxPay) * POINTS)] ?? sums[0]) };
 }
 
 const KIND = {
@@ -647,7 +609,7 @@ const KIND = {
 
 function drawCliffs(sw, you) {
   const box = $("chart");
-  const pts = sw.pays.map((p, i) => [p, sw.nets[i]]).filter(([, v]) => v != null);
+  const pts = sw.pays.map((p, i) => [p, sw.nets[i]]).filter(([, v]) => v != null && Number.isFinite(v));
   if (!pts.length) { box.textContent = "Take-home can’t be worked out for this situation."; return; }
   const xMax = sw.pays.at(-1);
   const yMax = Math.max(...pts.map(([, v]) => v), 1) * 1.05;
@@ -724,10 +686,215 @@ function drawCliffs(sw, you) {
       : "None found, but the list isn’t proved complete here (see above).";
   }
   const note = $("cliffNote");
-  if (!sw.cm) note.textContent = "The cliff list isn’t available for this situation (income other than pay, or Carer’s Allowance with Universal Credit).";
+  if (!sw.cm) note.textContent = "There is no cliff list for this situation: the cliff map is for pay as the only income (no self-employment, pensions or Carer’s Allowance with Universal Credit).";
   else if (sw.cm.guaranteed) note.textContent = `Every cliff up to ${gbp0.format(sw.cm.max_pay_pence / 100)} of pay is listed below, and that is proved for these figures.`;
   else if (!sw.cm.in_scope) note.textContent = "The list below isn’t proved complete for this situation (a Marriage Allowance transfer, or one received with savings or dividends).";
   else note.textContent = "Your own figures break a condition the proofs need, so the list below isn’t proved complete.";
+  if (sw.cm && sw.gaps.length) note.textContent += ` ` + gapText(sw.gaps);
+}
+
+// The plain-words note for benefits a cliff map leaves out.
+const gapText = (gaps) => `The cliff map leaves out ${gaps.join(", ")}: ${gaps.length > 1 ? "they are" : "it is"} in your take-home and the chart, ` +
+  `but any cliff ${gaps.length > 1 ? "they add is" : "it adds is"} not listed${gaps.some((g) => g.startsWith("Carer")) ? " (Carer’s Allowance stops once weekly earnings after tax and National Insurance pass £204)" : ""}.`;
+
+// --- before and after a change ----------------------------------------------------------
+
+// Line by line, as it is and with the change, keyed by line; lines nil on both sides go.
+function lineDiff(a, b) {
+  const keys = [...new Set([...a.lines, ...b.lines].map((l) => l.key))];
+  const get = (sm, k) => sm.lines.find((l) => l.key === k);
+  return keys.map((k) => {
+    const x = get(a, k), y = get(b, k);
+    const before = x?.counted ? x.amount : 0, after = y?.counted ? y.amount : 0;
+    return { key: k, label: (x ?? y).label, before, after, change: after - before };
+  }).filter((d) => Math.abs(d.before) >= 0.005 || Math.abs(d.after) >= 0.005);
+}
+
+// Cliffs as it is and with the change, matched by kind in pay order: the same pay and
+// size is unchanged, otherwise moved; one with no partner is new or gone. Worked out
+// on this page from the model's two cliff maps.
+function cliffDiff(a, b) {
+  const rows = [];
+  const kinds = [...new Set([...a.cliffs, ...b.cliffs, ...a.bands, ...b.bands].map((c) => c.kind))];
+  const same = (x, y) => Math.abs(x - y) < 0.005;
+  for (const kind of kinds) {
+    for (const [A, B, band] of [[a.cliffs, b.cliffs, false], [a.bands, b.bands, true]]) {
+      const xs = A.filter((c) => c.kind === kind).sort((p, q) => (p.pay ?? p.from) - (q.pay ?? q.from));
+      const ys = B.filter((c) => c.kind === kind).sort((p, q) => (p.pay ?? p.from) - (q.pay ?? q.from));
+      for (let i = 0; i < Math.max(xs.length, ys.length); i++) {
+        const x = xs[i], y = ys[i];
+        let status;
+        if (!x) status = "new";
+        else if (!y) status = "gone";
+        else if (band ? same(x.from, y.from) && same(x.to, y.to) && x.count === y.count && same(x.min, y.min) && same(x.max, y.max)
+          : same(x.pay, y.pay) && same(x.drop, y.drop)) status = "same";
+        else status = "moved";
+        rows.push({ kind, band, x, y, status, at: (x ?? y).pay ?? (x ?? y).from });
+      }
+    }
+  }
+  return rows.sort((p, q) => p.at - q.at);
+}
+
+const cliffCell = (c, band) => !c ? "–" : band
+  ? `${gbp0.format(c.from - 0.01)} to ${gbp0.format(c.to - 0.01)}: ${c.count.toLocaleString("en-GB")} steps of ${c.min.toFixed(2) === c.max.toFixed(2) ? gbp.format(c.min) : `${gbp.format(c.min)} to ${gbp.format(c.max)}`}`
+  : `${gbp.format(c.pay - 0.01)}: ${gbp.format(c.drop)}`;
+const STATUS = { new: "New", gone: "Gone", moved: "Moved", same: "No change" };
+
+let lastReform = null;
+
+function showReform(s) {
+  const has = !!s.params;
+  $("rfEmpty").hidden = has;
+  $("rfBody").hidden = !has;
+  $("rfCliffs").hidden = !has;
+  $("rfActions").hidden = !has;
+  $("rfError").hidden = true;
+  $("rfCopied").textContent = "";
+  lastReform = null;
+  if (!has) return;
+  const input = s.input(s.pay);
+  const [rb] = model.calculate([input], BUILTIN_PARAMS);
+  const [ra] = model.calculate([input], s.params);
+  const before = summaryOf(s, input, rb), after = summaryOf(s, input, ra);
+  const change = after.takeHome - before.takeHome;
+  $("rfBefore").textContent = gbp0.format(before.takeHome);
+  $("rfAfter").textContent = gbp0.format(after.takeHome);
+  const ch = $("rfChange");
+  const text = signed0(change);
+  if (ch.textContent !== text) { ch.textContent = text; ch.classList.remove("tick"); void ch.offsetWidth; ch.classList.add("tick"); }
+  const r0 = Math.round(change);
+  $("rfSentence").replaceChildren(
+    r0 === 0 ? "No change to your take-home" : `${r0 > 0 ? "more" : "less"} take-home`, " on ", strong(`${gbp0.format(s.pay / 100)} pay`),
+    ` with ${reformText(s.reform)}.`, r0 !== 0 ? ` About ${gbp0.format(Math.abs(change) / 12)} a month.` : "");
+  const diff = lineDiff(before, after);
+  const body = $("rfTable").tBodies[0];
+  body.replaceChildren();
+  for (const d of diff) {
+    const tr = body.insertRow();
+    tr.insertCell().textContent = d.label;
+    for (const [v, sign] of [[d.before, false], [d.after, false], [d.change, true]]) {
+      const td = tr.insertCell();
+      td.className = "num";
+      td.textContent = sign ? signed2(v) : (v < 0 ? "− " : "") + gbp.format(Math.abs(v));
+    }
+    if (Math.abs(d.change) < 0.005) tr.className = "muted";
+  }
+  const tr = body.insertRow();
+  tr.className = "total";
+  tr.insertCell().textContent = "Take-home";
+  for (const [v, sign] of [[before.takeHome, false], [after.takeHome, false], [change, true]]) {
+    const td = tr.insertCell();
+    td.className = "num";
+    td.textContent = sign ? signed2(v) : gbp.format(v);
+  }
+
+  // The cliffs, as it is and with the change.
+  const cmB = cliffMapFor(s, BUILTIN_PARAMS), cmA = cliffMapFor(s, s.params);
+  const cb = cliffsOf(cmB, s, BUILTIN_PARAMS), ca = cliffsOf(cmA, s, s.params);
+  const rows = cmB && cmA ? cliffDiff(cb, ca) : [];
+  const cbody = $("rfCliffTable").tBodies[0];
+  cbody.replaceChildren();
+  for (const row of rows) {
+    const tr = cbody.insertRow();
+    tr.className = `st-${row.status}`;
+    tr.insertCell().textContent = KIND[row.kind];
+    for (const [text, label] of [[cliffCell(row.x, row.band), "As it is"], [cliffCell(row.y, row.band), "With the change"]]) {
+      const td = tr.insertCell();
+      td.textContent = text;
+      td.dataset.label = label;
+    }
+    tr.insertCell().textContent = STATUS[row.status];
+  }
+  const counts = { new: 0, gone: 0, moved: 0, same: 0 };
+  for (const r of rows) counts[r.status]++;
+  const note = $("rfCliffNote");
+  const gaps = cliffGaps(after);
+  if (!cmB || !cmA) note.textContent = "There is no cliff map for this situation (it is for pay as the only income), so the cliffs can’t be compared.";
+  else {
+    note.textContent = !rows.length ? "No cliffs either way, up to " + gbp0.format(cmB.max_pay_pence / 100) + " of pay."
+      : `Up to ${gbp0.format(cmB.max_pay_pence / 100)} of pay: ${counts.new} new, ${counts.gone} gone, ${counts.moved} moved, ${counts.same} with no change.`;
+    if (!cmA.guaranteed) note.textContent += cmA.in_scope ? " With the change the list isn’t proved complete: the figures break a condition the proofs need (see above)."
+      : " The lists aren’t proved complete for this situation (a Marriage Allowance transfer, or one received with savings or dividends).";
+    if (gaps.length) note.textContent += " " + gapText(gaps);
+  }
+  if (!rows.length) {
+    const td = cbody.insertRow().insertCell();
+    td.colSpan = 4;
+    td.textContent = !cmB || !cmA ? "No cliff map for this situation." : "No cliffs as it is or with the change.";
+  }
+  lastReform = { s, before, after, change, diff, counts, mapped: !!(cmB && cmA), check: ra.params_check };
+}
+
+// A reform in words: "a personal allowance of £13,570 (2026-27: £12,570)".
+function reformText(reform) {
+  const parts = Object.entries(reform).map(([k, v]) =>
+    `${labelOf[k].toLowerCase()} ${figureText(k, v)} (2026-27: ${figureText(k, model.defaults[k])})`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
+}
+
+function reformShareText() {
+  const L = lastReform;
+  const r0 = Math.round(L.change);
+  const head = `With ${reformText(L.s.reform)}, take-home on ${gbp0.format(L.s.pay / 100)} pay in 2026-27 would be ` +
+    `${gbp0.format(L.after.takeHome)} instead of ${gbp0.format(L.before.takeHome)}` +
+    (r0 === 0 ? ": no change." : `: ${gbp0.format(Math.abs(r0))} a year ${r0 > 0 ? "more" : "less"}.`);
+  const moved = L.diff.filter((d) => Math.abs(d.change) >= 0.005);
+  const lines = moved.length ? ` Line by line: ${moved.map((d) => `${d.label} ${signed2(d.change)}`).join("; ")}.` : "";
+  const guard = L.check.ok ? " The model’s guarantees hold for these figures." : ` The model’s guarantees don’t hold for these figures (${L.check.violations.map((v) => v.message).join("; ")}).`;
+  const cl = L.mapped ? ` Pay-rise cliffs: ${L.counts.new} new, ${L.counts.gone} gone, ${L.counts.moved} moved.` : "";
+  return `${head}${lines}${guard}${cl} Source: the uk-tax-lean model, 2026-27, both sides. ${shareUrl(L.s)}`;
+}
+
+// --- example households ----------------------------------------------------------------
+
+function showExamples(s) {
+  const states = HOUSEHOLDS.map((h) => withDefaults(h.state));
+  const inputs = states.map((st) => buildInput(st, payOf(st)));
+  const base = model.calculate(inputs, BUILTIN_PARAMS);
+  const after = s.params ? model.calculate(inputs, s.params) : base;
+  const body = $("exTable").tBodies[0];
+  body.replaceChildren();
+  HOUSEHOLDS.forEach((h, i) => {
+    const b = summarise(inputs[i], base[i], states[i]);
+    const a = summarise(inputs[i], after[i], states[i]);
+    const tr = body.insertRow();
+    const th = document.createElement("th");
+    th.scope = "row";
+    const name = document.createElement("span");
+    name.className = "ex-name";
+    name.textContent = h.label;
+    const desc = document.createElement("span");
+    desc.className = "ex-desc";
+    desc.textContent = h.description + (b.fromModel ? "" : " Take-home added up on this page from the model’s figures.");
+    const src = document.createElement("span");
+    src.className = "ex-src";
+    src.append(...h.sources.flatMap((c, j) => {
+      const link = document.createElement("a");
+      link.href = c.url;
+      link.textContent = c.text;
+      return j ? ["; ", link] : ["Source: ", link];
+    }));
+    if (h.illustrative.length) src.append(`${h.sources.length ? ". " : ""}Illustrative: ${h.illustrative.join(", ")}.`);
+    const use = document.createElement("button");
+    use.type = "button";
+    use.className = "ex-use";
+    use.textContent = "Use as my household";
+    use.addEventListener("click", () => {
+      applyState(h.state);
+      update();
+      $("freeze").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      form.pay.focus({ preventScroll: true });
+    });
+    th.append(name, desc, src, use);
+    tr.append(th);
+    for (const [v, cls, label] of [[b.takeHome, "asis", "As it is"], [a.takeHome, "risen", "With the change"], [a.takeHome - b.takeHome, "chg", "Change"]]) {
+      const td = tr.insertCell();
+      td.className = `num ${cls}`;
+      td.dataset.label = label;
+      td.textContent = cls === "chg" ? signed0(v) : gbp0.format(v);
+    }
+  });
 }
 
 // --- wiring ------------------------------------------------------------------------
@@ -741,7 +908,8 @@ function update() {
 
 function run() {
   const s = situation();
-  history.replaceState(null, "", shareUrl().replace(location.origin, ""));
+  lastSituation = s;
+  history.replaceState(null, "", shareUrl(s).replace(location.origin, ""));
   $("error").hidden = true;
   $("fError").hidden = true;
   try {
@@ -764,6 +932,17 @@ function run() {
     $("fError").hidden = false;
     $("freezeResult").hidden = true;
   }
+  try {
+    showReform(s);
+  } catch (e) {
+    if (!(e instanceof ModelError)) throw e;
+    $("rfBody").hidden = true;
+    $("rfCliffs").hidden = true;
+    $("rfActions").hidden = true;
+    $("rfError").textContent = `The model can’t work this out: ${e.message}`;
+    $("rfError").hidden = false;
+  }
+  showExamples(s);
 }
 
 async function runGolden() {
@@ -834,14 +1013,27 @@ function wireResize() {
 }
 
 form.addEventListener("submit", (e) => e.preventDefault());
-readUrl();
+// The address: the core inputs before the model loads, the reform once the
+// 2026-27 figures are known.
+const fromUrl = decodeQuery(location.search);
+{
+  const c = fromUrl.core;
+  if (c.pay != null) form.pay.value = int0.format(money(c.pay) / 100);
+  for (const k of ["per", "country", "period"]) if (c[k]) form.elements[k].value = c[k];
+  if (c.children != null) form.children.value = c.children;
+}
+for (const [v, label] of ENGLISH_CTR_COUNCILS) form.ctrCouncil.append(new Option(label, v));
 try {
   model = await loadModel();
   buildEditor();
   buildMethod();
+  const { reform } = decodeQuery(location.search, model.defaults);
+  if (Object.keys(reform).length) setReform(reform, true);
   form.addEventListener("input", update);
   form.addEventListener("change", update);
   $("share").addEventListener("click", copyShare);
+  $("rfShare").addEventListener("click", () => lastReform && copyText(reformShareText(), $("rfCopied"),
+    "Copied, with a link that reproduces the change. Paste it anywhere."));
   $("golden").addEventListener("click", runGolden);
   wireStepper();
   wireMoney();

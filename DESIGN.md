@@ -255,7 +255,13 @@ As-it-is and had-they-risen values side by side, each introduced by a 14px line 
 A plum masthead: the condensed bold title with the year in muted on-plum, and a single row of section links that scrolls sideways on phones. Links are 44px tall, muted on-plum, turning full on-plum with an underline on hover; the current section gets a 3px chartreuse underline.
 
 ### Disclosures
-Full-width summary rows between a 2px ink top rule and a hairline bottom rule, a drawn plus at the left that rotates 45 degrees when open, a bold label and a muted hint line.
+Full-width summary rows between a 2px ink top rule and a hairline bottom rule, a drawn plus at the left that rotates 45 degrees when open, a bold label and a muted hint line. The "more about you" sections stack as one run of disclosures: only the first carries the 2px rule, the rest share hairlines, so the first screen stays the pay, country, children and the card.
+
+### Before and After
+The reform view is ink on the ground, never a second plum card. Take-home as it is and with the change sit as halves (solid ink key, dashed plum key), then the change itself at a smaller stat size (clamp(3.2rem, 2.2rem + 5vw, 5.5rem), 900, width 62%) with the same tick as the freeze figure, one sentence, and a line-by-line table whose "As it is" and "With the change" headers carry the same 14px solid and dashed keys. The guarantees status box follows, then the cliffs compared (New / Gone / Moved / No change in bold, unchanged rows muted), then one chartreuse "Copy the comparison" button and a Source line. From 960px the result takes the left 6fr and the figure editor the right 5fr; below that the result comes first.
+
+### Example Rows
+A table on desktop (household, as it is, with the change, change), with the household cell carrying a condensed 800 name, a plain description, a 0.8rem muted source line naming cited and illustrative figures, and an underlined "Use as my household" text button (44px tall). Below 720px each row becomes a block: the household text full width, then the three figures in a three-column grid with small labels above them.
 
 ## Do's and Don'ts
 

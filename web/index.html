@@ -22,7 +22,8 @@
         <li><a href="#method">How it’s worked out</a></li>
         <li><a href="#takehome">Take-home</a></li>
         <li><a href="#cliffs">Pay-rise cliffs</a></li>
-        <li><a href="#own">Your own figures</a></li>
+        <li><a href="#reform">Change the figures</a></li>
+        <li><a href="#examples">Examples</a></li>
         <li><a href="#about">About</a></li>
       </ul>
     </nav>
@@ -91,8 +92,9 @@
     </div>
     <p class="error" id="fError" hidden></p>
   </div>
+  <div class="mores">
   <details class="more" id="more">
-      <summary>More about you <span class="summary-hint">savings, pension, partner, benefits</span></summary>
+      <summary>More about you <span class="summary-hint">savings, pension, children, partner, Universal Credit</span></summary>
       <div class="more-body">
         <div class="field">
           <label for="period">How often you’re paid</label>
@@ -118,8 +120,15 @@
           <input id="partnerPay" name="partnerPay" type="text" inputmode="decimal" value="30,000"></div>
         <label class="check"><input type="checkbox" name="uc" id="uc"> I claim Universal Credit</label>
         <label class="check dep" data-dep="uc"><input type="checkbox" name="ucCouple"> We claim as a couple (my partner doesn’t work)</label>
-        <div class="field dep" data-dep="uc"><label for="rent">Rent, £ a month</label>
-          <input id="rent" name="rent" type="text" inputmode="decimal" value="0"></div>
+        <div class="field dep" data-dep="uc">
+          <label for="ucHealth">Limited capability for work and work-related activity</label>
+          <select id="ucHealth" name="ucHealth">
+            <option value="none" selected>No</option>
+            <option value="new">Yes</option>
+            <option value="protected">Yes, assessed before April 2026 (the protected rate)</option>
+          </select>
+          <p class="help">Your rent goes under “Housing and council tax”.</p>
+        </div>
         <div class="field">
           <label for="ma">Marriage Allowance</label>
           <select id="ma" name="ma">
@@ -129,7 +138,115 @@
           </select>
         </div>
       </div>
-    </details>
+  </details>
+
+  <details class="more">
+      <summary>Work and caring <span class="summary-hint">self-employment, Carer’s Allowance, PIP, DLA, Attendance Allowance</span></summary>
+      <div class="more-body">
+        <label class="check"><input type="checkbox" name="selfEmployed"> I’m self-employed</label>
+        <div class="dep" data-dep="selfEmployed">
+          <div class="field"><label for="tradeReceipts">Takings, £ a year</label>
+            <input id="tradeReceipts" name="tradeReceipts" type="text" inputmode="decimal" value="0"></div>
+          <div class="field"><label for="tradeExpenses">Allowable expenses, £ a year</label>
+            <input id="tradeExpenses" name="tradeExpenses" type="text" inputmode="decimal" value="0"></div>
+          <label class="check"><input type="checkbox" name="mif"> On Universal Credit, the minimum income floor applies to me</label>
+          <p class="help">The floor applies after a first year of self-employment: UC counts your earnings as at least 35 hours at the minimum wage. Profit is taken as takings less expenses, with the trading allowance if that gives less tax.</p>
+        </div>
+        <label class="check"><input type="checkbox" name="carer"> I get Carer’s Allowance</label>
+        <div class="dep" data-dep="carer">
+          <div class="field"><label for="carerOverlap">Other benefits that overlap with it (such as a State Pension), £ a week</label>
+            <input id="carerOverlap" name="carerOverlap" type="text" inputmode="decimal" value="0"></div>
+          <p class="help">For a carer who meets the caring conditions. It stops for any week whose earnings, after tax and National Insurance, are over £204. In Scotland, Carer Support Payment has replaced it at the same rate; the model works out Carer’s Allowance.</p>
+        </div>
+        <div class="pair">
+          <div class="field"><label for="pipDaily">PIP, daily living</label>
+            <select id="pipDaily" name="pipDaily"><option value="none">None</option><option value="standard">Standard</option><option value="enhanced">Enhanced</option></select></div>
+          <div class="field"><label for="pipMobility">PIP, mobility</label>
+            <select id="pipMobility" name="pipMobility"><option value="none">None</option><option value="standard">Standard</option><option value="enhanced">Enhanced</option></select></div>
+          <div class="field"><label for="dlaCare">DLA, care</label>
+            <select id="dlaCare" name="dlaCare"><option value="none">None</option><option value="lowest">Lowest</option><option value="middle">Middle</option><option value="highest">Highest</option></select></div>
+          <div class="field"><label for="dlaMobility">DLA, mobility</label>
+            <select id="dlaMobility" name="dlaMobility"><option value="none">None</option><option value="lower">Lower</option><option value="higher">Higher</option></select></div>
+          <div class="field"><label for="aa">Attendance Allowance</label>
+            <select id="aa" name="aa"><option value="none">None</option><option value="lower">Lower</option><option value="higher">Higher</option></select></div>
+        </div>
+      </div>
+  </details>
+
+  <details class="more">
+      <summary>Pension age <span class="summary-hint">State Pension, other pensions, Pension Credit</span></summary>
+      <div class="more-body">
+        <label class="check"><input type="checkbox" name="pensionAge"> I’ve reached State Pension age</label>
+        <div class="dep" data-dep="pensionAge">
+          <div class="field"><label for="statePension">State Pension, £ a week</label>
+            <input id="statePension" name="statePension" type="text" inputmode="decimal" value="241.30">
+            <p class="help">The full new State Pension is £241.30 a week in 2026-27, the full basic State Pension £184.90. The page counts 52 weeks.</p></div>
+          <div class="field"><label for="otherPension">Other pensions, £ a year</label>
+            <input id="otherPension" name="otherPension" type="text" inputmode="decimal" value="0"></div>
+          <div class="field"><label for="capital">Savings and other capital, £</label>
+            <input id="capital" name="capital" type="text" inputmode="decimal" value="0"></div>
+          <label class="check"><input type="checkbox" name="pc"> I claim Pension Credit</label>
+          <label class="check"><input type="checkbox" name="pcBefore2016"> I reached State Pension age before 6 April 2016</label>
+          <p class="help">Over State Pension age no National Insurance is due on pay. Pension Credit and Housing Benefit here are for a single person.</p>
+        </div>
+      </div>
+  </details>
+
+  <details class="more">
+      <summary>Housing and council tax <span class="summary-hint">rent, Housing Benefit, Council Tax Reduction</span></summary>
+      <div class="more-body">
+        <div class="field">
+          <label for="rent">Rent</label>
+          <div class="pay-row rent-row">
+            <input id="rent" name="rent" type="text" inputmode="decimal" value="0">
+            <div class="seg" role="radiogroup" aria-label="Rent is per">
+              <label><input type="radio" name="rentPer" value="month" checked><span>a month</span></label>
+              <label><input type="radio" name="rentPer" value="week"><span>a week</span></label>
+            </div>
+          </div>
+          <p class="help">Universal Credit counts rent by the month, Housing Benefit by the week; the page converts (× 12 ÷ 52, or × 52 ÷ 12).</p>
+        </div>
+        <div class="pair">
+          <div class="field"><label for="tenure">Landlord</label>
+            <select id="tenure" name="tenure"><option value="social">Council or housing association</option><option value="private">Private</option></select></div>
+          <div class="field"><label for="lha">Local Housing Allowance, same period (private)</label>
+            <input id="lha" name="lha" type="text" inputmode="decimal" value="" placeholder="none"></div>
+        </div>
+        <label class="check"><input type="checkbox" name="hb"> I claim Housing Benefit</label>
+        <div class="field dep" data-dep="hb">
+          <label for="hbAccommodation">Under State Pension age, Housing Benefit is only for</label>
+          <select id="hbAccommodation" name="hbAccommodation"><option value="specified">Supported (specified) accommodation</option><option value="temporary">Temporary accommodation</option></select>
+          <p class="help">Over State Pension age it follows the pensioner rules, whatever the accommodation.</p>
+        </div>
+        <div class="field"><label for="councilTax">Council tax bill, £ a year (after any discount)</label>
+          <input id="councilTax" name="councilTax" type="text" inputmode="decimal" value="0"></div>
+        <label class="check"><input type="checkbox" name="ctr"> I claim Council Tax Reduction</label>
+        <div class="field dep" data-dep="ctr">
+          <label for="ctrCouncil">Council, for working-age people in England</label>
+          <select id="ctrCouncil" name="ctrCouncil"><option value="">Another council (not modelled)</option></select>
+          <p class="help">Wales, Scotland and the pensioner scheme are national; in England each council sets its own working-age scheme.</p>
+        </div>
+      </div>
+  </details>
+
+  <details class="more">
+      <summary>School and study <span class="summary-hint">free school meals, student support, the Childcare Grant</span></summary>
+      <div class="more-body">
+        <label class="check"><input type="checkbox" name="meals"> My children have school lunches (England)</label>
+        <p class="help dep" data-dep="meals">Free lunches are valued at DfE’s £2.66 a meal, an illustrative figure: a meal has no value in law. Children in reception to year 2 get them whatever the income.</p>
+        <label class="check"><input type="checkbox" name="student"> I’m a full-time student (England)</label>
+        <div class="dep" data-dep="student">
+          <div class="field"><label for="studentLiving">Where you live in term time</label>
+            <select id="studentLiving" name="studentLiving"><option value="D">Away from your parents, outside London</option><option value="B">Away from your parents, in London</option><option value="A">With your parents</option><option value="C">Overseas, as part of the course</option></select></div>
+          <div class="field"><label for="studentIncome">Household income for student finance, £ a year</label>
+            <input id="studentIncome" name="studentIncome" type="text" inputmode="decimal" value="0">
+            <p class="help">Usually your and any partner’s taxable income in the last tax year. Also used as the income for the Childcare Grant.</p></div>
+          <div class="field"><label for="cgWeekly">Childcare for the Childcare Grant, £ a week</label>
+            <input id="cgWeekly" name="cgWeekly" type="text" inputmode="decimal" value="0"></div>
+        </div>
+      </div>
+  </details>
+  </div>
 </section>
 
 <section class="block" id="curve" aria-labelledby="curve-title">
@@ -204,8 +321,9 @@
     <table class="breakdown" id="breakdown"><caption class="vh">Take-home, line by line</caption><tbody></tbody></table>
   </div>
   <p class="error" id="error" hidden></p>
-  <p class="source">Source: the uk-tax-lean model with the 2026-27 figures<span id="ownNote" hidden>, or your own figures from “Try your own figures” below</span>.
-    Includes Child Benefit, Universal Credit and childcare help where they apply.</p>
+  <ul class="notes" id="notes" hidden></ul>
+  <p class="source">Source: the uk-tax-lean model with the 2026-27 figures<span id="ownNote" hidden>, or with your change from “Change the figures” below</span>.
+    <span id="thHow"></span></p>
 </section>
 
 <section class="block" id="cliffs" aria-labelledby="cliffs-title">
@@ -223,22 +341,76 @@
   <p class="source">Source: the uk-tax-lean model’s cliff map; where it says so, every cliff is proved to be listed.</p>
 </section>
 
-<section class="block" id="own" aria-labelledby="own-title">
-  <h2 id="own-title">Try your own figures</h2>
-  <details class="advanced">
-    <summary>Advanced: change the rates and thresholds</summary>
-    <div class="prose small">
-      <p>Change any rate or threshold and the take-home and pay-rise sections are worked out again with yours.
-        Only figures can change, not the rules. The freeze figure at the top always compares the actual 2026-27
-        figures with them risen by CPI.</p>
+<section class="block" id="reform" aria-labelledby="reform-title">
+  <h2 id="reform-title">Change the figures: before and after</h2>
+  <p class="intro">Set any of the 2026-27 rates and thresholds to another figure. The model works out your household and the
+    example households below twice: as it is, and with your change. Only figures can change, not the rules.</p>
+  <div class="adv-actions">
+    <button type="button" class="act ghost" id="presetPa">Personal allowance +£1,000</button>
+    <button type="button" class="act ghost" id="loadUprated">Thresholds risen with CPI</button>
+    <button type="button" class="act ghost" id="resetParams">Reset to 2026-27</button>
+  </div>
+  <div class="rf-grid">
+    <div class="rf-result">
+      <div aria-live="polite">
+        <p class="rf-empty" id="rfEmpty">No change yet: these are the 2026-27 figures. Change one under “All the figures you can change”, or press a button above.</p>
+        <div id="rfBody" hidden>
+          <dl class="halves rf-halves">
+            <div><dt>Your take-home a year</dt>
+              <dd class="asis"><span>as it is</span> <b id="rfBefore"></b></dd>
+              <dd class="risen"><span>with the change</span> <b id="rfAfter"></b></dd></div>
+          </dl>
+          <p class="rf-change"><span id="rfChange"></span> <span class="per">a year</span></p>
+          <p class="rf-sentence" id="rfSentence"></p>
+          <div class="table-wrap" tabindex="0" role="region" aria-labelledby="rfTableCap">
+            <table class="breakdown rf-table" id="rfTable">
+              <caption id="rfTableCap">The change, line by line</caption>
+              <thead><tr><th scope="col">Line</th><th scope="col" class="num asis-key">As it is</th><th scope="col" class="num risen-key">With the change</th><th scope="col" class="num">Change</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="check-status" id="paramsStatus" role="status"></div>
+      <div id="rfCliffs" hidden>
+        <h3 class="table-title">Pay-rise cliffs, as it is and with the change</h3>
+        <p class="intro" id="rfCliffNote"></p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Cliffs compared">
+          <table class="cliffs" id="rfCliffTable">
+            <thead><tr><th scope="col">Cliff</th><th scope="col">As it is</th><th scope="col">With the change</th><th scope="col">What changed</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="rf-actions" id="rfActions" hidden>
+        <button type="button" class="act" id="rfShare">Copy the comparison</button>
+        <p class="copied rf-copied" id="rfCopied" role="status"></p>
+      </div>
+      <p class="error" id="rfError" hidden></p>
+      <p class="source" id="rfSource">Source: the uk-tax-lean model, run twice for your household: with the 2026-27 figures, and with your change.
+        The cliffs are the model’s cliff maps for each; which ones are new, gone or moved is worked out on this page by matching them by kind, in pay order.
+        Figures outside the editable set (benefit rates, Scottish bands, and the rest) stay at 2026-27.</p>
     </div>
-    <div class="adv-actions">
-      <button type="button" class="act ghost" id="loadUprated">Load the CPI-risen thresholds</button>
-      <button type="button" class="act ghost" id="resetParams">Reset to 2026-27</button>
-    </div>
-    <div id="paramFields" class="params"></div>
-    <div class="check-status" id="paramsStatus" role="status"></div>
-  </details>
+    <details class="advanced" id="editor">
+      <summary>All the figures you can change <span class="summary-hint">income tax, dividends, National Insurance, Child Benefit charge, childcare, Universal Credit</span></summary>
+      <div id="paramFields" class="params"></div>
+    </details>
+  </div>
+</section>
+
+<section class="block" id="examples" aria-labelledby="ex-title">
+  <h2 id="ex-title">Example households</h2>
+  <p class="intro">Eleven illustrative households, each worked out by the model as it is and with your change. They show how a
+    change reaches different situations. They are examples, not estimates: nothing here says how many households are like them.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="ex-title">
+    <table class="examples" id="exTable">
+      <thead><tr><th scope="col">Household</th><th scope="col" class="num asis-key">As it is</th><th scope="col" class="num risen-key">With the change</th><th scope="col" class="num">Change</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="source">Source: take-home a year for 2026-27 from the uk-tax-lean model, both sides. Typical figures are cited under
+    each household; the others are round figures chosen for the example, marked “illustrative”. Where a household gets benefits the
+    model’s own net-income figure leaves out, its take-home is that figure plus them, added up on this page.</p>
 </section>
 
 </form>
@@ -246,18 +418,22 @@
 <section class="block about" id="about" aria-labelledby="about-title">
   <h2 id="about-title">About this calculator</h2>
   <div class="prose small">
-    <p><strong>It’s a prototype, not advice.</strong> It covers one person’s 2026-27 income tax, National Insurance,
-      the High Income Child Benefit Charge, Child Benefit, Universal Credit and childcare help. Every figure is worked
-      out in your browser; nothing you type leaves this page.</p>
+    <p><strong>It’s a prototype, not advice.</strong> It covers one person’s 2026-27 income tax and National Insurance,
+      the High Income Child Benefit Charge, Child Benefit, Universal Credit, childcare help, Carer’s Allowance, PIP, DLA and
+      Attendance Allowance, the State Pension and Pension Credit, Housing Benefit, Council Tax Reduction, free school meals and
+      student support. Every figure is worked
+      out in your browser; nothing you type leaves this page. A shared link carries your pay, where you live, the number of
+      children and any figures you changed, nothing else.</p>
     <p><strong>What’s behind it.</strong> The rules are written in Lean, a language for mathematical proofs, and
       compiled to run here. Proofs check properties of those rules, for example that income tax never goes down when
       income goes up, and that the list of pay-rise cliffs is complete. A proof can’t show the rules match the law:
       that is checked by hundreds of cases worked out by hand from GOV.UK and the legislation, and by comparing
       thousands of households with PolicyEngine UK, an open-source model of the UK tax and benefit system.</p>
-    <p><strong>What it leaves out.</strong> Other benefits the model has (Personal Independence Payment, Carer’s
-      Allowance, Pension Credit, Housing Benefit, Council Tax Reduction), self-employment, property income, capital
-      gains, and every tax year but 2026-27. Childcare help follows England’s rules wherever you live. Universal Credit
-      here is for one person, or a couple where the partner has no pay.</p>
+    <p><strong>What it leaves out.</strong> Property income, capital gains, a couple’s Pension Credit, Universal Credit with
+      savings, dividends or student income, and every tax year but 2026-27. Childcare help follows England’s rules wherever you live.
+      Universal Credit here is for one person, or a couple where the partner has no pay. The cliff map covers pay, tax, National
+      Insurance, Child Benefit, Universal Credit, childcare help and free school meals; where your take-home includes other
+      benefits, the page says the map leaves them out.</p>
     <p>Code, sources and the full list of what’s covered:
       <a href="https://github.com/devitltduk/uk-tax-lean">github.com/devitltduk/uk-tax-lean</a>.</p>
   </div>
