@@ -42,11 +42,13 @@ SENSITIVITY_SEEDS = (1, 2, 3)
 
 PA_10PC = 1_382_700  # £12,570 + 10 %, in pence
 REFORMS = [
-    ("pa_plus_10pc", "Personal allowance +10 %, £12,570 → £13,827 (basic rate limit unchanged)",
+    ("pa_plus_10pc", "Personal allowance +10 %, £12,570 → £13,827 (basic rate limit unchanged; the additional "
+     "rate threshold moves up £2,514 with it)",
      {"personal_allowance_pence": PA_10PC}),
     ("basic_rate_21", "Basic rate 20 % → 21 % on non-savings income (UK rates; Scottish rates unchanged)",
      {"basic_rate_bp": 2_100}),
-    ("taper_125k", "Personal allowance taper starts at £125,000 instead of £100,000",
+    ("taper_125k", "Personal allowance taper starts at £125,000 instead of £100,000 (and so the additional "
+     "rate threshold moves to £150,140)",
      {"personal_allowance_income_limit_pence": 12_500_000}),
     ("uc_taper_50", "Universal Credit taper 55 % → 50 %",
      {"uc_taper_percent": 50}),
@@ -654,13 +656,18 @@ def render(runs, sens, n: int) -> str:
     w("could not tell a good population from one a few per cent out.")
     w("")
     w("By hand: a basic rate taxpayer with income over £13,827 gains £251.40 from a 10 % higher")
-    w("allowance, a higher rate taxpayer £502.80 (the higher rate threshold moves up with it), and")
+    w("allowance, a higher rate taxpayer £502.80 (the income where the 40 % rate starts moves up with")
+    w("it), and")
     w(f"someone in the taper up to £502.80; with about {th(rate['all'])} taxpayers that is roughly")
-    w("£10bn to £13bn. Starting the taper at £125,000 helps only adjusted net incomes between £100,000")
-    w("and £150,140 (where the allowance now runs out); HMRC has "
-      f"{th(next(r['taxpayers'] for r in hm['taxpayers_by_range_2026_27'] if r['lower'] == 100_000))} "
-      "taxpayers between £100,000 and £150,000. The")
-    w("most, at £125,000, is £12,500 more allowance at 40 %, £5,000; the average is about half that.")
+    w("£10bn to £13bn. The higher rate limit, where the additional rate starts, is twice the allowance")
+    w("plus the income at which the taper starts (ITA 2007 s10(5A)), so it moves with both: up £2,514")
+    w("with a 10 % higher allowance (£125.70 more for each additional rate taxpayer, 5 % of it), and")
+    w("up £25,000, to £150,140, when the taper starts at £125,000. That change gives everyone with")
+    w("taxable income over £150,140 £1,250 (5 % of £25,000), and adjusted net incomes between")
+    w("£100,000 and £150,140 up to £5,000 (£12,500 more allowance at 40 % at £125,000); HMRC has "
+      f"{th(next(r['taxpayers'] for r in hm['taxpayers_by_range_2026_27'] if r['lower'] == 100_000))}")
+    w("taxpayers between £100,000 and £150,000 and "
+      f"{th(sum(r['taxpayers'] for r in hm['taxpayers_by_range_2026_27'] if r['lower'] >= 150_000))} above.")
     w("")
     w("To run another set:")
     w("")

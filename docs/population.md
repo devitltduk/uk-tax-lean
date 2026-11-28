@@ -318,9 +318,9 @@ Allowance). **Static**: nobody changes what they earn or how; UK-wide; for the f
 
 | Change | Cost (synthetic estimate; negative raises money) | Change in income tax | Better off | Worse off | Mean gain of those better off |
 |---|--:|--:|--:|--:|--:|
-| Personal allowance +10 %, £12,570 → £13,827 (basic rate limit unchanged) | £11.5bn (£11.4bn to £11.5bn) | −£11.7bn (−£11.8bn to −£11.7bn) | 31,183k (31,067k to 31,270k) | 0k | £368 (£366 to £370) |
+| Personal allowance +10 %, £12,570 → £13,827 (basic rate limit unchanged; the additional rate threshold moves up £2,514 with it) | £11.5bn (£11.4bn to £11.5bn) | −£11.7bn (−£11.8bn to −£11.7bn) | 31,183k (31,067k to 31,270k) | 0k | £368 (£366 to £370) |
 | Basic rate 20 % → 21 % on non-savings income (UK rates; Scottish rates unchanged) | −£7.1bn (−£7.2bn to −£7.1bn) | +£7.3bn | 0k | 28,607k (28,493k to 28,702k) | £0 |
-| Personal allowance taper starts at £125,000 instead of £100,000 | £3.9bn (£3.8bn to £4.0bn) | −£3.9bn (−£4.0bn to −£3.8bn) | 1,892k (1,851k to 1,917k) | 0k | £2,070 (£2,009 to £2,122) |
+| Personal allowance taper starts at £125,000 instead of £100,000 (and so the additional rate threshold moves to £150,140) | £3.9bn (£3.8bn to £4.0bn) | −£3.9bn (−£4.0bn to −£3.8bn) | 1,892k (1,851k to 1,917k) | 0k | £2,070 (£2,009 to £2,122) |
 | Universal Credit taper 55 % → 50 % | £2.3bn (£2.2bn to £2.5bn) | 0 | 2,828k (2,716k to 2,936k) | 0k | £820 (£791 to £854) |
 
 **Against HMRC's ready reckoner** (June 2025). The comparison is of the change in income tax
@@ -344,11 +344,16 @@ about a tenth is all the comparison can show. It is a check of scale, not a vali
 could not tell a good population from one a few per cent out.
 
 By hand: a basic rate taxpayer with income over £13,827 gains £251.40 from a 10 % higher
-allowance, a higher rate taxpayer £502.80 (the higher rate threshold moves up with it), and
+allowance, a higher rate taxpayer £502.80 (the income where the 40 % rate starts moves up with
+it), and
 someone in the taper up to £502.80; with about 40,800k taxpayers that is roughly
-£10bn to £13bn. Starting the taper at £125,000 helps only adjusted net incomes between £100,000
-and £150,140 (where the allowance now runs out); HMRC has 1,190k taxpayers between £100,000 and £150,000. The
-most, at £125,000, is £12,500 more allowance at 40 %, £5,000; the average is about half that.
+£10bn to £13bn. The higher rate limit, where the additional rate starts, is twice the allowance
+plus the income at which the taper starts (ITA 2007 s10(5A)), so it moves with both: up £2,514
+with a 10 % higher allowance (£125.70 more for each additional rate taxpayer, 5 % of it), and
+up £25,000, to £150,140, when the taper starts at £125,000. That change gives everyone with
+taxable income over £150,140 £1,250 (5 % of £25,000), and adjusted net incomes between
+£100,000 and £150,140 up to £5,000 (£12,500 more allowance at 40 % at £125,000); HMRC has 1,190k
+taxpayers between £100,000 and £150,000 and 873k above.
 
 To run another set:
 
