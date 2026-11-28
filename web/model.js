@@ -5,14 +5,17 @@
 // and returns JSON text, byte for byte the CLI's output.
 //
 // Parameter sets: `params` is null for the 2026-27 figures built into the model,
-// or an object of figures (the CLI's `params` field: pence, basis points, the UC
-// taper in per cent) replacing some of them. The model checks the set against the
-// conditions its theorems need and returns the result as `params_check`, and the
-// figures worked out from the set (the higher rate limit) as `params_derived`.
+// an object of figures (the CLI's `params` field: pence, basis points, the UC
+// taper in per cent) replacing some of them, or the string "cpi_uprated": the
+// 2026-27 figures with the frozen thresholds risen with CPI since they were
+// frozen (UkTax/Freeze.lean). The model checks the set against the conditions its
+// theorems need and returns the result as `params_check`, and the figures worked
+// out from the set (the higher rate limit) as `params_derived`.
 
 import createUkTax from "./dist/uktax.mjs";
 
 export const BUILTIN_PARAMS = null;
+export const CPI_UPRATED = "cpi_uprated";
 
 export class ModelError extends Error {}
 
@@ -36,11 +39,15 @@ export async function loadModel() {
     return JSON.parse(calculateText(JSON.stringify(cases)));
   }
 
-  // The built-in figures, and those worked out from them (the higher rate limit),
-  // read from the model itself.
-  const builtin = calculate({ non_savings_pence: 0, savings_pence: 0, dividends_pence: 0 }, {});
-  const defaults = builtin.params;
-  const derived = builtin.params_derived;
+  // The built-in figures, those worked out from them (the higher rate limit), and
+  // the CPI-risen set with how it was worked out, all read from the model itself.
+  const zero = { non_savings_pence: 0, savings_pence: 0, dividends_pence: 0 };
+  const builtin = calculate(zero, {});
+  const up = calculate(zero, CPI_UPRATED);
 
-  return { loadMs, calculateText, calculate, defaults, derived };
+  return {
+    loadMs, calculateText, calculate,
+    defaults: builtin.params, derived: builtin.params_derived,
+    uprated: { params: up.params, derived: up.params_derived, uprating: up.params_uprating },
+  };
 }

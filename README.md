@@ -1118,7 +1118,9 @@ python3 tests/golden.py       # hand-checked golden cases against the binary
 `liability_pence` is rounded down to the penny, and
 `tax_exact_ten_thousandths_pence` is the exact tax before rounding. An optional
 `params` object replaces any of the 2026-27 figures and adds `params_check`; an
-optional `cliff_map` adds the household's cliff map (see the top of `Main.lean`):
+optional `cliff_map` adds the household's cliff map, and `"params": "cpi_uprated"`
+gives the 2026-27 figures with the frozen thresholds risen with CPI (see
+[What the freeze costs you](#in-the-browser-webassembly-prototype) and the top of `Main.lean`):
 
 ```sh
 $ echo '{"non_savings_pence": 5000000, "savings_pence": 0, "dividends_pence": 0,
@@ -1665,31 +1667,75 @@ SDLT, with 1,000 random cases each; reliefs and allowances).
 ## In the browser (WebAssembly prototype)
 
 A prototype: `web/` is a static page that runs the model in the browser, with no
-server, from a WebAssembly build of `uktax`. Enter pay, savings, dividends,
-children and childcare, where you live and a few benefit inputs; it shows
-take-home pay with its breakdown and a take-home-against-pay chart swept live
-by the model, with the cliffs from the model's cliff map. It has a button to run
-the golden cases in the page. Every figure comes from the model except two, which
-the page labels as worked out on the page: the monthly take-home (the year ÷ 12)
-and the chart tooltip's share of each extra £1 kept (from neighbouring points). The
-model is the one the proofs are about; the proofs cover the properties listed in
-[What is proved](#what-is-proved), not agreement with the law. The cliff table
-says "No cliffs in this range" only where the list is proved complete.
+server, from a WebAssembly build of `uktax`. It opens on what the threshold
+freeze costs the visitor (below), then take-home pay with its breakdown, a
+take-home-against-pay chart with the cliffs from the model's cliff map, an
+advanced area to try other figures, and a button to run the golden cases in the
+page. Pay, where you live and children are up front; savings, pension, partner
+and benefits are under "More about you". It is laid out for a 375px phone first,
+keeps the core inputs in the address so a shared link gives the same figure, and
+works offline once loaded (`web/sw.js` caches the page, the model and the font,
+Archivo, self-hosted under the SIL Open Font Licence in `web/fonts/`).
 
-**Your own figures.** The "Figures" panel loads the 2026-27 rates and thresholds
-from the model (personal allowance and its taper threshold, the basic rate limit,
-the income tax, dividend and NIC rates, the HICBC threshold and step, the childcare
-income limit, the UC taper; savings follow the main rates). Edit any of them and
-the take-home, chart and cliff table are recomputed with yours. The higher rate
-limit is shown but cannot be edited: it is worked out from the allowance and the
-taper threshold (twice the one plus the other, ITA 2007 s10(5A)), as the model
-returns it in `params_derived`, and moves when either changes. Under the panel
-the page shows "The guarantees hold for these figures" or each broken condition
-by name, from `checkParams`. The cliff table lists every one-off cliff to the
-penny and the runs of small steps (the HICBC, the personal allowance taper) with
-their range and size; when the guarantees hold it says the list is proved
-complete. Only figures can change: the rules (bands, tapers, which benefits
-exist) are the model's.
+Every figure comes from the model except these, which the page labels as worked
+out on the page: the monthly figures (the year ÷ 12), the chart tooltip's share of
+each extra £1 kept (from neighbouring points), and "higher rate starts" in the
+method table (the allowance plus the basic rate limit). The model is the one the
+proofs are about; the proofs cover the properties listed in
+[What is proved](#what-is-proved), not agreement with the law. The cliff table
+says there are none only where the list is proved complete.
+
+**What the freeze costs you.** The headline is the visitor's 2026-27 income tax
+and employee NICs with the thresholds as they are, less the same with the frozen
+thresholds risen with CPI since they were frozen, both worked out by the model
+(`"params": "cpi_uprated"`, `TaxParams.cpiUprated` in `UkTax/Freeze.lean`), with
+the split into income tax and NICs and a chart of the cost across pay. A button
+copies a plain-text summary with the figure and a link. What changes:
+
+| Threshold | Frozen at | Since | Had it risen with CPI, 2026-27 | Rounding |
+|---|---|---|---|---|
+| Personal allowance | £12,570 | 2021-22 | £16,080 | up to a multiple of £10 (ITA 2007 s57(3)) |
+| Basic rate limit | £37,700 | 2021-22 | £48,400 | up to a multiple of £100 (ITA 2007 s21(3)) |
+| Higher rate limit (2 × allowance + £100,000, s10(5A)) | £125,140 | worked out | £132,160 | follows the allowance |
+| Class 1 upper earnings limit (a year) | £50,270 | 2021-22 | £64,274 | nearest £1; no statutory rule |
+| Class 1 primary threshold (a year) | £12,570 | July 2022 (so uprated from 2023-24) | £15,589 | nearest £1; no statutory rule |
+
+The monthly and weekly NIC thresholds are the nearest pound to a twelfth and a
+fifty-second of the annual figure, which reproduces every 2026-27 figure (£1,048,
+£242, £4,189, £967); had they risen, £1,299 and £300, £5,356 and £1,236.
+
+Inflation is the September 12-month CPI rate, the month ITA 2007 s21 and s57 use:
+ONS series [D7G7](https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23)
+(CPI annual rate, all items), September 2021 3.1 %, 2022 10.1 %, 2023 6.7 %, 2024
+1.7 %, 2025 3.8 % (ONS release of 18 November 2026; the matching September
+values of the index [D7BT](https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23),
+2015 = 100, are 112.4, 123.8, 132.0, 134.2 and 139.3). The tax year starting in
+April of year Y uses September of Y − 1. The freeze itself: FA 2021 s5 (2022-23 to
+2025-26), extended by FA 2023 s5 and FA 2026 s10 to 2030-31, disapplying s21 and
+s57. Left as they are: every rate, the £100,000 income limit (never indexed; not
+in s57), the Scottish bands (set by the Scottish Parliament; in Scotland only the
+UK allowance and NICs change), the HICBC, the savings and dividend allowances and
+benefits. Golden cases at £30,000, £50,000, £80,000, £110,000 and £140,000 of
+annual pay are worked by hand in `tests/golden.json`: for example £30,000 costs
+£943.52 (£702 income tax, £241.52 NICs); £80,000 costs £2,945.28 (£3,544 more
+income tax, £598.72 less NICs, since a higher upper earnings limit charges 8 %
+rather than 2 % on more of the pay).
+
+**Your own figures.** "Try your own figures" loads the 2026-27 rates and
+thresholds from the model (personal allowance and its taper threshold, the basic
+rate limit, the NIC thresholds per period, the income tax, dividend and NIC rates,
+the HICBC threshold and step, the childcare income limit, the UC taper; savings
+follow the main rates), and can load the CPI-risen thresholds. Edit any of them
+and the take-home, chart and cliff table are recomputed with yours; the freeze
+figure always compares the actual 2026-27 figures with them risen by CPI. The
+higher rate limit is shown but cannot be edited: it is worked out from the
+allowance and the taper threshold (twice the one plus the other, ITA 2007
+s10(5A)), as the model returns it in `params_derived`. The page shows that the
+guarantees hold for the figures, or each broken condition by name, from
+`checkParams`. The cliff table lists every one-off cliff to the penny and the runs
+of small steps (the HICBC, the personal allowance taper) with their range and
+size; when the guarantees hold it says the list is proved complete. Only figures
+can change: the rules (bands, tapers, which benefits exist) are the model's.
 
 **Route: Lean → C → Emscripten** (`wasm/build.sh`). `lake build` leaves the
 model's C in `.lake/build/ir`. Toolchains ship no C for the Lean core modules,

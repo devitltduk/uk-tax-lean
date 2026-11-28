@@ -31,6 +31,7 @@ import UkTax.StudentSupport
 import UkTax.CliffMap
 import UkTax.SchoolMeals
 import UkTax.CheckParams
+import UkTax.Freeze
 import UkTax.Axioms
 import UkTax.Rules.Prose
 import UkTax.Rules.Hicbc
