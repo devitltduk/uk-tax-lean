@@ -171,7 +171,7 @@ details > summary::-webkit-details-marker { display: none; }
 .split dd { margin: 2px 0 0; font-size: 1.6rem; font-weight: 800; font-stretch: 70%; font-variant-numeric: tabular-nums; }
 .card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .card-link { color: var(--on-plum); min-height: 44px; display: inline-flex; align-items: center; }
-.copied { min-height: 1.4em; margin: 8px 0 0; font-size: 0.9rem; color: var(--marker); }
+.copied { min-height: 1.4em; margin: 8px 0 0; font-size: 0.9rem; color: var(--on-plum); }
 .card .source { border-top: 1px solid var(--plum-2); color: var(--on-plum-2); padding-top: 10px; margin: 6px 0 0; }
 .card .error { color: #ffd2cc; }
 

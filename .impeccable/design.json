@@ -1,0 +1,428 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T11:51:50+00:00",
+  "title": "Design System: Tax freeze calculator",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Cool Ground",
+        "canonical": "oklch(95.4% 0.005 258.3)",
+        "tonalRamp": [
+          "oklch(15% 0.005 258.3)",
+          "oklch(25% 0.005 258.3)",
+          "oklch(35% 0.005 258.3)",
+          "oklch(48% 0.005 258.3)",
+          "oklch(60% 0.005 258.3)",
+          "oklch(72% 0.005 258.3)",
+          "oklch(84% 0.005 258.3)",
+          "oklch(95% 0.005 258.3)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "oklch(98.5% 0.002 247.8)",
+        "tonalRamp": [
+          "oklch(15% 0.002 247.8)",
+          "oklch(25% 0.002 247.8)",
+          "oklch(35% 0.002 247.8)",
+          "oklch(48% 0.002 247.8)",
+          "oklch(60% 0.002 247.8)",
+          "oklch(72% 0.002 247.8)",
+          "oklch(84% 0.002 247.8)",
+          "oklch(95% 0.002 247.8)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Plum Ink",
+        "canonical": "oklch(20.6% 0.038 311.4)",
+        "tonalRamp": [
+          "oklch(15% 0.038 311.4)",
+          "oklch(25% 0.038 311.4)",
+          "oklch(35% 0.038 311.4)",
+          "oklch(48% 0.038 311.4)",
+          "oklch(60% 0.038 311.4)",
+          "oklch(72% 0.038 311.4)",
+          "oklch(84% 0.038 311.4)",
+          "oklch(95% 0.038 311.4)"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "oklch(40.6% 0.036 309.6)",
+        "tonalRamp": [
+          "oklch(15% 0.036 309.6)",
+          "oklch(25% 0.036 309.6)",
+          "oklch(35% 0.036 309.6)",
+          "oklch(48% 0.036 309.6)",
+          "oklch(60% 0.036 309.6)",
+          "oklch(72% 0.036 309.6)",
+          "oklch(84% 0.036 309.6)",
+          "oklch(95% 0.036 309.6)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline Grey",
+        "canonical": "oklch(86.4% 0.01 267.3)",
+        "tonalRamp": [
+          "oklch(15% 0.01 267.3)",
+          "oklch(25% 0.01 267.3)",
+          "oklch(35% 0.01 267.3)",
+          "oklch(48% 0.01 267.3)",
+          "oklch(60% 0.01 267.3)",
+          "oklch(72% 0.01 267.3)",
+          "oklch(84% 0.01 267.3)",
+          "oklch(95% 0.01 267.3)"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Plum Ink (rule)",
+        "canonical": "oklch(20.6% 0.038 311.4)",
+        "tonalRamp": [
+          "oklch(15% 0.038 311.4)",
+          "oklch(25% 0.038 311.4)",
+          "oklch(35% 0.038 311.4)",
+          "oklch(48% 0.038 311.4)",
+          "oklch(60% 0.038 311.4)",
+          "oklch(72% 0.038 311.4)",
+          "oklch(84% 0.038 311.4)",
+          "oklch(95% 0.038 311.4)"
+        ]
+      },
+      "plum": {
+        "role": "primary",
+        "displayName": "Stat-Card Plum",
+        "canonical": "oklch(24.3% 0.071 311.8)",
+        "tonalRamp": [
+          "oklch(15% 0.071 311.8)",
+          "oklch(25% 0.071 311.8)",
+          "oklch(35% 0.071 311.8)",
+          "oklch(48% 0.071 311.8)",
+          "oklch(60% 0.071 311.8)",
+          "oklch(72% 0.071 311.8)",
+          "oklch(84% 0.071 311.8)",
+          "oklch(95% 0.071 311.8)"
+        ]
+      },
+      "plum-2": {
+        "role": "primary",
+        "displayName": "Plum Rule",
+        "canonical": "oklch(33.4% 0.091 307.5)",
+        "tonalRamp": [
+          "oklch(15% 0.091 307.5)",
+          "oklch(25% 0.091 307.5)",
+          "oklch(35% 0.091 307.5)",
+          "oklch(48% 0.091 307.5)",
+          "oklch(60% 0.091 307.5)",
+          "oklch(72% 0.091 307.5)",
+          "oklch(84% 0.091 307.5)",
+          "oklch(95% 0.091 307.5)"
+        ]
+      },
+      "on-plum": {
+        "role": "neutral",
+        "displayName": "On-Plum",
+        "canonical": "oklch(96.2% 0.013 314.8)",
+        "tonalRamp": [
+          "oklch(15% 0.013 314.8)",
+          "oklch(25% 0.013 314.8)",
+          "oklch(35% 0.013 314.8)",
+          "oklch(48% 0.013 314.8)",
+          "oklch(60% 0.013 314.8)",
+          "oklch(72% 0.013 314.8)",
+          "oklch(84% 0.013 314.8)",
+          "oklch(95% 0.013 314.8)"
+        ]
+      },
+      "on-plum-2": {
+        "role": "neutral",
+        "displayName": "On-Plum Muted",
+        "canonical": "oklch(82.4% 0.038 310.4)",
+        "tonalRamp": [
+          "oklch(15% 0.038 310.4)",
+          "oklch(25% 0.038 310.4)",
+          "oklch(35% 0.038 310.4)",
+          "oklch(48% 0.038 310.4)",
+          "oklch(60% 0.038 310.4)",
+          "oklch(72% 0.038 310.4)",
+          "oklch(84% 0.038 310.4)",
+          "oklch(95% 0.038 310.4)"
+        ]
+      },
+      "marker": {
+        "role": "secondary",
+        "displayName": "Marker Chartreuse",
+        "canonical": "oklch(91.3% 0.175 119.0)",
+        "tonalRamp": [
+          "oklch(15% 0.16 119.0)",
+          "oklch(25% 0.16 119.0)",
+          "oklch(35% 0.16 119.0)",
+          "oklch(48% 0.16 119.0)",
+          "oklch(60% 0.16 119.0)",
+          "oklch(72% 0.16 119.0)",
+          "oklch(84% 0.16 119.0)",
+          "oklch(95% 0.16 119.0)"
+        ]
+      },
+      "marker-ink": {
+        "role": "secondary",
+        "displayName": "Marker Ink",
+        "canonical": "oklch(21.4% 0.057 312.2)",
+        "tonalRamp": [
+          "oklch(15% 0.057 312.2)",
+          "oklch(25% 0.057 312.2)",
+          "oklch(35% 0.057 312.2)",
+          "oklch(48% 0.057 312.2)",
+          "oklch(60% 0.057 312.2)",
+          "oklch(72% 0.057 312.2)",
+          "oklch(84% 0.057 312.2)",
+          "oklch(95% 0.057 312.2)"
+        ]
+      },
+      "bad": {
+        "role": "state",
+        "displayName": "Brick",
+        "canonical": "oklch(46.8% 0.166 28.9)",
+        "tonalRamp": [
+          "oklch(15% 0.16 28.9)",
+          "oklch(25% 0.16 28.9)",
+          "oklch(35% 0.16 28.9)",
+          "oklch(48% 0.16 28.9)",
+          "oklch(60% 0.16 28.9)",
+          "oklch(72% 0.16 28.9)",
+          "oklch(84% 0.16 28.9)",
+          "oklch(95% 0.16 28.9)"
+        ]
+      },
+      "good": {
+        "role": "state",
+        "displayName": "Bottle Green",
+        "canonical": "oklch(44.5% 0.099 151.7)",
+        "tonalRamp": [
+          "oklch(15% 0.099 151.7)",
+          "oklch(25% 0.099 151.7)",
+          "oklch(35% 0.099 151.7)",
+          "oklch(48% 0.099 151.7)",
+          "oklch(60% 0.099 151.7)",
+          "oklch(72% 0.099 151.7)",
+          "oklch(84% 0.099 151.7)",
+          "oklch(95% 0.099 151.7)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "stat": {
+        "displayName": "Stat",
+        "purpose": "The freeze figure on the card; a smaller stat carries take-home pay."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "The page's one h1."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sub-headings and table titles."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Secondary figures: card split, halves, the pay input."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text, held to 68ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, segment text."
+      },
+      "source": {
+        "displayName": "Source",
+        "purpose": "The 'Source:' line under every figure block."
+      }
+    },
+    "shadows": [
+      {
+        "name": "nav-current-underline",
+        "value": "inset 0 -3px 0 var(--marker)",
+        "purpose": "Underline on the current nav link. A line, not elevation; the system is otherwise flat."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Easing for every transition and the figure tick."
+      },
+      {
+        "name": "figure-tick",
+        "value": "0.45s; opacity 0.35 to 1, translateY 0.06em to 0",
+        "purpose": "Plays on the stat figure when it changes."
+      },
+      {
+        "name": "button-press",
+        "value": "0.15s; translateY(1px) on :active",
+        "purpose": "Press feedback on buttons."
+      },
+      {
+        "name": "disclosure-rotate",
+        "value": "0.25s; plus rotates 45deg when open",
+        "purpose": "Disclosure state."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "all transitions and animations off",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-max",
+        "value": "519px"
+      },
+      {
+        "name": "share-inline",
+        "value": "480px"
+      },
+      {
+        "name": "table-hint-hidden",
+        "value": "720px"
+      },
+      {
+        "name": "takehome-split",
+        "value": "860px"
+      },
+      {
+        "name": "two-column",
+        "value": "960px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Share Button",
+      "kind": "button",
+      "refersTo": "button-share",
+      "description": "The one primary action: copies the stat card as text.",
+      "html": "<button class=\"ds-act\">Copy to share</button>",
+      "css": ":host{--ground:#eef0f3;--paper:#f9fafb;--ink:#1d1224;--ink-2:#4f4458;--rule:#cfd2d9;--plum:#2b1438;--plum-2:#43275a;--on-plum:#f6f0f9;--on-plum-2:#cdbfd8;--marker:#d6f25c;--marker-ink:#22102c;--bad:#a3221a;--ease:cubic-bezier(0.16,1,0.3,1);--font:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;} .ds-act{font-family:var(--font);font-size:1.05rem;font-weight:700;min-height:48px;padding:0 20px;cursor:pointer;background:var(--marker);color:var(--marker-ink);border:2px solid var(--marker);border-radius:4px;transition:transform .15s var(--ease),background-color .15s;} .ds-act:hover{background:#e4fb7e;} .ds-act:active{transform:translateY(1px);} .ds-act:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary actions; fills with the marker on hover.",
+      "html": "<button class=\"ds-ghost\">Reset to 2026-27</button>",
+      "css": ":host{--ground:#eef0f3;--paper:#f9fafb;--ink:#1d1224;--ink-2:#4f4458;--rule:#cfd2d9;--plum:#2b1438;--plum-2:#43275a;--on-plum:#f6f0f9;--on-plum-2:#cdbfd8;--marker:#d6f25c;--marker-ink:#22102c;--bad:#a3221a;--ease:cubic-bezier(0.16,1,0.3,1);--font:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;} .ds-ghost{font-family:var(--font);font-size:1rem;font-weight:700;min-height:48px;padding:0 20px;cursor:pointer;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:4px;transition:transform .15s var(--ease),background-color .15s;} .ds-ghost:hover{background:var(--marker);} .ds-ghost:active{transform:translateY(1px);} .ds-ghost:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}"
+    },
+    {
+      "name": "Pay Field with Period Switch",
+      "kind": "input",
+      "refersTo": "input-pay",
+      "description": "Display-size pay input with a segmented year/month control.",
+      "html": "<div class=\"ds-pay\"><span class=\"ds-pound\">£</span><input class=\"ds-pay-in\" value=\"52,000\" aria-label=\"Pay\"><div class=\"ds-seg\"><label><input type=\"radio\" name=\"p\" checked><span>a year</span></label><label><input type=\"radio\" name=\"p\"><span>a month</span></label></div></div>",
+      "css": ":host{--ground:#eef0f3;--paper:#f9fafb;--ink:#1d1224;--ink-2:#4f4458;--rule:#cfd2d9;--plum:#2b1438;--plum-2:#43275a;--on-plum:#f6f0f9;--on-plum-2:#cdbfd8;--marker:#d6f25c;--marker-ink:#22102c;--bad:#a3221a;--ease:cubic-bezier(0.16,1,0.3,1);--font:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;} .ds-pay{display:flex;gap:8px;align-items:stretch;font-family:var(--font);color:var(--ink);} .ds-pound{align-self:center;font-size:2.6rem;font-weight:800;font-stretch:70%;line-height:1;} .ds-pay-in{flex:1 1 0;min-width:0;font-family:var(--font);font-size:2.6rem;font-weight:800;font-stretch:70%;font-variant-numeric:tabular-nums;color:var(--ink);padding:4px 10px;min-height:64px;background:var(--paper);border:2px solid var(--ink);border-radius:4px;} .ds-pay-in:hover{background:#fff;} .ds-pay-in:focus-visible{outline:3px solid var(--ink);outline-offset:2px;} .ds-seg{display:flex;border:2px solid var(--ink);border-radius:4px;overflow:hidden;} .ds-seg label{position:relative;display:flex;} .ds-seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;} .ds-seg span{display:flex;align-items:center;padding:0 10px;min-height:60px;font-weight:600;font-size:.95rem;background:var(--paper);} .ds-seg label+label span{border-left:2px solid var(--ink);} .ds-seg input:checked+span{background:var(--ink);color:var(--paper);} .ds-seg input:focus-visible+span{outline:3px solid var(--marker);outline-offset:-5px;}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-text",
+      "description": "Standard field: paper fill, 2px ink border.",
+      "html": "<label class=\"ds-field\"><span>Rent, £ a month</span><input class=\"ds-input\" value=\"0\"></label>",
+      "css": ":host{--ground:#eef0f3;--paper:#f9fafb;--ink:#1d1224;--ink-2:#4f4458;--rule:#cfd2d9;--plum:#2b1438;--plum-2:#43275a;--on-plum:#f6f0f9;--on-plum-2:#cdbfd8;--marker:#d6f25c;--marker-ink:#22102c;--bad:#a3221a;--ease:cubic-bezier(0.16,1,0.3,1);--font:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;} .ds-field{display:block;font-family:var(--font);color:var(--ink);} .ds-field span{display:block;font-weight:600;font-size:.95rem;margin-bottom:6px;} .ds-input{font-family:var(--font);font-size:17px;font-variant-numeric:tabular-nums;color:var(--ink);width:100%;box-sizing:border-box;min-height:48px;padding:8px 12px;background:var(--paper);border:2px solid var(--ink);border-radius:4px;} .ds-input:hover{background:#fff;} .ds-input:focus-visible{outline:3px solid var(--ink);outline-offset:2px;} .ds-input[aria-invalid=true]{border-color:var(--bad);}"
+    },
+    {
+      "name": "Stat Card",
+      "kind": "card",
+      "refersTo": "stat-card",
+      "description": "The drenched plum card: figure, sentence, split, share, source.",
+      "html": "<div class=\"ds-card\"><p class=\"ds-fig\">£1,185 <span>a year</span></p><p class=\"ds-sent\">more income tax and National Insurance on <strong>£52,000 pay</strong> in 2026-27 than if the frozen thresholds had risen with inflation.</p><dl class=\"ds-split\"><div><dt>Income tax</dt><dd>+£1,048.00</dd></div><div><dt>National Insurance</dt><dd>+£137.04</dd></div></dl><div class=\"ds-actions\"><button class=\"ds-act\">Copy to share</button><a href=\"#\">How this was worked out</a></div><p class=\"ds-src\">Source: worked out by the model with the thresholds as they are, and risen by September CPI.</p></div>",
+      "css": ":host{--ground:#eef0f3;--paper:#f9fafb;--ink:#1d1224;--ink-2:#4f4458;--rule:#cfd2d9;--plum:#2b1438;--plum-2:#43275a;--on-plum:#f6f0f9;--on-plum-2:#cdbfd8;--marker:#d6f25c;--marker-ink:#22102c;--bad:#a3221a;--ease:cubic-bezier(0.16,1,0.3,1);--font:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;} .ds-card{font-family:var(--font);background:var(--plum);color:var(--on-plum);border-radius:6px;padding:36px 40px 28px;max-width:560px;} .ds-fig{margin:0;line-height:.9;font-stretch:62%;font-weight:900;font-size:6rem;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums;} .ds-fig span{font-size:1.4rem;font-weight:600;font-stretch:85%;letter-spacing:0;color:var(--on-plum-2);} .ds-sent{font-size:1.15rem;line-height:1.4;margin:14px 0 18px;max-width:34ch;} .ds-split{display:grid;grid-template-columns:1fr 1fr;margin:0 0 20px;border-top:1px solid var(--plum-2);} .ds-split div{padding:12px 0 0;} .ds-split div+div{padding-left:16px;border-left:1px solid var(--plum-2);} .ds-split dt{font-size:.85rem;color:var(--on-plum-2);} .ds-split dd{margin:2px 0 0;font-size:1.6rem;font-weight:800;font-stretch:70%;font-variant-numeric:tabular-nums;} .ds-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;} .ds-actions a{color:var(--on-plum);text-underline-offset:.2em;} .ds-actions a:focus-visible,.ds-act:focus-visible{outline:3px solid var(--marker);outline-offset:2px;} .ds-act{font-family:var(--font);font-size:1.05rem;font-weight:700;min-height:48px;padding:0 20px;cursor:pointer;background:var(--marker);color:var(--marker-ink);border:2px solid var(--marker);border-radius:4px;} .ds-act:hover{background:#e4fb7e;} .ds-src{border-top:1px solid var(--plum-2);color:var(--on-plum-2);padding-top:10px;margin:6px 0 0;font-size:.8rem;line-height:1.4;}"
+    },
+    {
+      "name": "Masthead Nav",
+      "kind": "nav",
+      "refersTo": "nav-bar",
+      "description": "Plum bar with condensed title and section links; current gets a chartreuse underline.",
+      "html": "<header class=\"ds-bar\"><p class=\"ds-mark\">Tax freeze calculator <span>2026-27</span></p><nav><a href=\"#\" aria-current=\"true\">The freeze</a><a href=\"#\">How it’s worked out</a><a href=\"#\">Take-home</a></nav></header>",
+      "css": ":host{--ground:#eef0f3;--paper:#f9fafb;--ink:#1d1224;--ink-2:#4f4458;--rule:#cfd2d9;--plum:#2b1438;--plum-2:#43275a;--on-plum:#f6f0f9;--on-plum-2:#cdbfd8;--marker:#d6f25c;--marker-ink:#22102c;--bad:#a3221a;--ease:cubic-bezier(0.16,1,0.3,1);--font:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;} .ds-bar{font-family:var(--font);background:var(--plum);color:var(--on-plum);display:flex;flex-wrap:wrap;align-items:center;gap:0 24px;padding:0 24px;} .ds-mark{margin:0;font-weight:800;font-stretch:75%;font-size:1.1rem;} .ds-mark span{font-weight:500;color:var(--on-plum-2);margin-left:4px;} .ds-bar nav{display:flex;gap:2px;margin-left:auto;} .ds-bar nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;font-size:.92rem;text-decoration:none;color:var(--on-plum-2);} .ds-bar nav a:hover{color:var(--on-plum);text-decoration:underline;} .ds-bar nav a[aria-current=true]{color:var(--on-plum);box-shadow:inset 0 -3px 0 var(--marker);} .ds-bar nav a:focus-visible{outline:3px solid var(--marker);outline-offset:2px;}"
+    },
+    {
+      "name": "As-it-is / Had-they-risen Pair",
+      "kind": "custom",
+      "description": "Two values keyed by line form: solid ink for actual, dashed plum for the counterfactual.",
+      "html": "<dl class=\"ds-halves\"><div><dt>Personal allowance</dt><dd>£12,570<span>as it is</span></dd><dd class=\"ds-risen\">£16,080<span>had it risen</span></dd></div></dl>",
+      "css": ":host{--ground:#eef0f3;--paper:#f9fafb;--ink:#1d1224;--ink-2:#4f4458;--rule:#cfd2d9;--plum:#2b1438;--plum-2:#43275a;--on-plum:#f6f0f9;--on-plum-2:#cdbfd8;--marker:#d6f25c;--marker-ink:#22102c;--bad:#a3221a;--ease:cubic-bezier(0.16,1,0.3,1);--font:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;} .ds-halves{font-family:var(--font);color:var(--ink);margin:0;max-width:320px;} .ds-halves div{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;padding:12px 0;border-bottom:1px solid var(--rule);} .ds-halves dt{grid-column:1/-1;font-weight:600;font-size:.95rem;} .ds-halves dd{margin:0;font-size:1.35rem;font-weight:800;font-stretch:75%;font-variant-numeric:tabular-nums;display:flex;flex-direction:column-reverse;} .ds-halves dd span{font-size:.8rem;font-weight:500;font-stretch:100%;color:var(--ink-2);} .ds-halves dd span::before{content:'';display:inline-block;width:14px;margin-right:6px;vertical-align:middle;border-top:2px solid var(--ink);} .ds-halves .ds-risen{color:var(--plum);} .ds-halves .ds-risen span::before{border-top-style:dashed;border-color:var(--plum);}"
+    },
+    {
+      "name": "Source Line",
+      "kind": "custom",
+      "description": "The small muted line that closes every block of figures.",
+      "html": "<p class=\"ds-source\">Source: the model, 2026-27, both sides; each point is a pay level worked out twice.</p>",
+      "css": ":host{--ground:#eef0f3;--paper:#f9fafb;--ink:#1d1224;--ink-2:#4f4458;--rule:#cfd2d9;--plum:#2b1438;--plum-2:#43275a;--on-plum:#f6f0f9;--on-plum-2:#cdbfd8;--marker:#d6f25c;--marker-ink:#22102c;--bad:#a3221a;--ease:cubic-bezier(0.16,1,0.3,1);--font:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;} .ds-source{font-family:var(--font);font-size:.8rem;line-height:1.4;color:var(--ink-2);margin:12px 0 0;max-width:80ch;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Sourced Stat Card",
+    "overview": "The page is built like a broadcast news graphic whose subject is the reader: one big figure, one plain sentence under it, a direct-labelled chart, and a small \"Source:\" line closing every block of figures. The stat card is a solid field of deep plum on a cool off-white page. Everything else is ink on paper, held together by rules rather than boxes.\n\nColour is rationed. Plum belongs to the stat card and the masthead, and is the ink of data. One chartreuse marker means \"you can press this\" or \"this is you\" (the chart's \"you\" tag and dot). Comparisons are carried by line form, never by hue alone: the actual case is a solid line, the counterfactual (\"had they risen\") is dashed. Surfaces are flat. There are no shadows used for depth and no decorative gradients.\n\nType is one family, Archivo, used across its width axis. Figures and headings are condensed and heavy, running text is normal width, and every number uses tabular figures so columns and totals line up. The density is editorial: short headings, prose held to a reading measure, tables with hairline row rules.",
+    "keyCharacteristics": [
+      "One drenched plum stat card per view; the rest of the page is ink on a cool off-white ground.",
+      "A single chartreuse marker, kept to controls and \"you\".",
+      "Solid line = as it is; dashed line = the counterfactual. Never hue alone.",
+      "Archivo on its width axis: condensed 62-75% for figures and headings, 100% for text; tabular numerals everywhere.",
+      "Every block of figures ends in a small \"Source:\" line.",
+      "Flat colour, rules for structure, no elevation."
+    ],
+    "rules": [
+      {
+        "name": "The One Marker Rule",
+        "body": "Chartreuse means \"press this\" or \"you\". It never decorates, never fills a data series, and never carries meaning a reader must decode.",
+        "section": "colors"
+      },
+      {
+        "name": "The Plum Field Rule",
+        "body": "Only the stat card and the masthead are drenched in plum. Other sections stay on the ground; plum appears there only as the ink of data.",
+        "section": "colors"
+      },
+      {
+        "name": "The Width-Axis Rule",
+        "body": "Hierarchy comes from width and weight of the one family, not from a second typeface. Numbers and headings condense; sentences never do.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Every money figure, input value, table and chart label uses tabular numerals.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Field Rule",
+        "body": "Separate things with a rule or a colour field, never a shadow or a gradient.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do end every block of figures with a \"Source:\" line in the source style.",
+      "Do show the counterfactual as dashed and the actual as solid, in charts, keys and table totals alike.",
+      "Do label chart series directly at the line, haloed in the ground colour.",
+      "Do set figures and headings in condensed Archivo (width 62-75%, weight 800-900) and running text at normal width, with tabular numerals.",
+      "Do keep tap targets at 44px or more (48px for inputs and buttons) and keep focus visible: 3px ink, or chartreuse on plum.",
+      "Do keep prose to a 68ch measure."
+    ],
+    "donts": [
+      "Don't use chartreuse for anything but a control or \"you\".",
+      "Don't tell two series apart by hue alone.",
+      "Don't add shadows, gradients or raised cards; use rules and the plum field.",
+      "Don't drench any surface other than the stat card and masthead in plum.",
+      "Don't add a second typeface; hierarchy comes from Archivo's width and weight.",
+      "Don't use a chart legend where a direct label fits."
+    ]
+  }
+}
