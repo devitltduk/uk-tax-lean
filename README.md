@@ -1257,7 +1257,8 @@ What it finds, for 2026-27:
 [`docs/population.md`](docs/population.md) runs `uktax` over a synthetic population
 of UK benefit units for 2026-27 to give rough national figures: how many households
 sit near each cliff, and the cost and winners and losers of a change to the
-figures (any parameter set, e.g. `--set personal_allowance_pence=1357000`).
+figures (any parameter set, e.g. `--set personal_allowance_pence=1357000`; static,
+with no change in behaviour).
 
 - **Synthetic, not real households.** The households are invented by rules in
   `population/model.py` and weighted to published totals. No survey or
@@ -1266,9 +1267,15 @@ figures (any parameter set, e.g. `--set personal_allowance_pence=1357000`).
 - **Open data only.** HMRC, DWP and ONS tables under the Open Government Licence,
   downloaded without an account by `population/fetch.py`; each file's URL, licence
   and SHA-256 is in `population/margins.json`.
-- **Rough.** Totals match the published ones they are weighted to; others (income
-  tax, NICs, Universal Credit spending) are within a few to about 20 per cent, and
-  counts of small groups near a cliff are an order of magnitude. Every figure is
+- **Rough, and quoted only as far as the evidence goes.** Totals match the
+  published ones they are weighted to. Income tax and Child Benefit are model
+  checks within a few per cent; NICs and Universal Credit spending overshoot for
+  known reasons and are not estimates; the HICBC and taper counts are orders of
+  magnitude; the counts near the £100,000 childcare limit rest on a few dozen
+  sampled families a seed and are biased (no bunching, partners' incomes
+  independent); reform costs are static and only "in line with" HMRC's ready
+  reckoner. The page's "What can be quoted" table gives each figure's level, and
+  a sensitivity table gives the uncertainty from the assumptions. Every figure is
   labelled a synthetic estimate.
 - **Only the per-household calculation is proved.** The population layer (which
   households, their incomes, the weights, the totals) is ordinary Python, not Lean.
@@ -1659,7 +1666,7 @@ legislation, states what each proof covers and gives a verdict per rule.
 GitHub Actions (`.github/workflows/ci.yml`) builds with `--wfail`, checks the
 proofs and the axiom guard, runs the golden cases, regenerates the cliff map and its charts
 (failing if `docs/` no longer matches the model), runs the synthetic population's
-tests, then runs the PolicyEngine
+tests and regenerates `docs/population.md` (failing if it differs), then runs the PolicyEngine
 comparisons (income tax, NICs and HICBC; Universal Credit; funded hours, UC in full, NICs,
 non-means-tested benefits, Pension Credit, Housing Benefit, council tax, CGT and
 SDLT, with 1,000 random cases each; reliefs and allowances).
