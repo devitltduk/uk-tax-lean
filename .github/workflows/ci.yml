@@ -40,8 +40,10 @@ jobs:
           git diff --exit-code -- docs
           test -z "$(git status --porcelain -- docs)"
       # The synthetic population (statistics, not proved): calibration meets the
-      # published targets, reruns are identical, and two reforms have the
-      # direction and size worked out by hand.
+      # published targets, each target counts what its indicator counts, reruns
+      # are identical, hand-built households give hand-worked answers, and two
+      # reforms have the direction and size worked out by hand. Fails (does not
+      # skip) if the engine is missing.
       - name: Synthetic population tests
         run: uv run --project population --frozen python -m unittest discover -s population/tests -v
       - uses: actions/upload-artifact@v4
@@ -80,6 +82,25 @@ jobs:
         with:
           name: uktax-wasm
           path: web/
+
+  population-docs:
+    name: Synthetic population page matches a fresh run
+    needs: lean
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: uktax
+          path: bin
+      - run: chmod +x bin/uktax
+      - uses: astral-sh/setup-uv@v6
+      # Regenerate docs/population.md (20 seeds, the reforms and the
+      # sensitivity table) and fail if it differs from the committed page.
+      - name: Regenerate docs/population.md
+        run: uv run --project population --frozen python population/run.py docs --binary bin/uktax
+      - name: Page unchanged
+        run: git diff --exit-code -- docs/population.md
 
   policyengine:
     name: Compare with PolicyEngine UK
